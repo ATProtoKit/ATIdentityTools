@@ -22,8 +22,8 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
     /// A cache related to decentralized identifiers (DIDs). Optional.
     public var didCache: DIDCache?
 
-    /// The URL session instances used for requests.
-    private let urlSession: URLSession
+    /// The transport used to perform HTTP requests.
+    private let networkTransport: NetworkTransport
 
     /// Initializes a new instance of `DIDPLCResolver`.
     ///
@@ -34,10 +34,26 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
     ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional. Defaults to `nil`.
     ///   - urlSession: The URL session instances used for requests. Defaults to `.shared`.
     public init(plcURL: String, timeout: Int = 3_000, didCache: DIDCache? = nil, urlSession: URLSession = .shared) {
+        self.init(
+            plcURL: plcURL,
+            timeout: timeout,
+            didCache: didCache,
+            networkTransport: URLSessionNetworkTransport(urlSession: urlSession)
+        )
+    }
+
+    /// Initializes a new instance of `DIDPLCResolver` with a custom transport.
+    ///
+    /// - Parameters:
+    ///   - plcURL: The URL of the `did:plc`.
+    ///   - timeout: The time the request can take before it times out, in milliseconds.
+    ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional.
+    ///   - networkTransport: The transport used to perform HTTP requests.
+    internal init(plcURL: String, timeout: Int = 3_000, didCache: DIDCache? = nil, networkTransport: NetworkTransport) {
         self.plcURL = plcURL
         self.timeout = timeout
         self.didCache = didCache
-        self.urlSession = urlSession
+        self.networkTransport = networkTransport
     }
 
     public func resolveRawDIDDocument(did: String) async throws -> String {
@@ -50,11 +66,7 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
             request.setValue("application/did+ld+json,application/json", forHTTPHeaderField: "Accept")
             request.httpMethod = "GET"
 
-            let (data, response) = try await urlSession.data(for: request)
-
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw URLError(.badServerResponse)
-            }
+            let (httpResponse, data) = try await networkTransport.response(for: request)
 
             switch httpResponse.statusCode {
                 case 200:

@@ -19,8 +19,8 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     /// A cache related to decentralized identifiers (DIDs). Optional.
     public var didCache: DIDCache?
 
-    /// The URL session instances used for requests.
-    private let urlSession: URLSession
+    /// The transport used to perform HTTP requests.
+    private let networkTransport: NetworkTransport
 
     /// The URL slug to find the DID Document.
     private let docPath: String = "/.well-known/did.json"
@@ -32,9 +32,11 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional. Defaults to `nil`.
     ///   - urlSession: The URL session instances used for requests. Defaults to `.shared`.
     public init(timeout: Int, didCache: DIDCache? = nil, urlSession: URLSession) {
-        self.timeout = timeout
-        self.didCache = didCache
-        self.urlSession = urlSession
+        self.init(
+            timeout: timeout,
+            didCache: didCache,
+            networkTransport: URLSessionNetworkTransport(urlSession: urlSession)
+        )
     }
 
     public func resolveRawDIDDocument(did: String) async throws -> String {
