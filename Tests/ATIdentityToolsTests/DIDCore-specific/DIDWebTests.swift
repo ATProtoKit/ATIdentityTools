@@ -30,29 +30,31 @@ public struct `did:web` {
     @Suite
     public struct `Validate did:web DIDs` {
 
-    }
+        @Test(arguments: DIDWebTestDIDs.valid)
+        public func `Validates the valid did:web DIDs`(did: String, url: String) throws {
+            #expect(throws: Never.self, "DID \(did) should be valid and convert to \(url).", performing: {
+                try DIDWebIdentifier.validate(did: did)
+            })
 
-    public enum DIDs {
-        public static var valid: [String: String] {
-            return [
-                "did:web:example.com": "https://example.com/",
-                "did:web:sub.example.com": "https://sub.example.com/",
-                "did:web:http://localhost:8080": "https://localhost:8080/"
-            ]
+            let components = did.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+            #expect(components.count == 3)
+
+            if let identifier = components.last {
+                let convertedURL = try DIDWebIdentifier.convertDIDWebToURL(identifier: String(identifier))
+                #expect(convertedURL.absoluteString == url)
+            }
         }
 
-        public static var invalid: [String: String] {
-            return [
-                "did:web:": "DID identifier must not be empty.",
-                "did:web:foo@example.com": "Invalid URL: foo@example.com",
-                "did:web::example.com": "Method segment cannot start with a colon.",
-                "did:web:example.com:": "Method segment cannot start or end with a colon.",
-                "did:web:exam%3Aple.com%3A8080": "Invalid URL: exam%3Aple.com%3A8080",
-                "": "DID is empty.",
-                "random-string": "DID requires 'did' prefix.",
-                "did web": "Missing colon after the 'did' prefix.",
-                "lorem ipsum dolor sit": "DID requires 'did' prefix."
-            ]
+        @Test(arguments: DIDWebTestDIDs.invalid)
+        public func `Invalidates invalid did:web DIDs`(invalidDID: String, didValidationError: String) throws {
+            do {
+                try DIDWebIdentifier.validate(did: invalidDID)
+                Issue.record("did:web \(invalidDID) should not be valid: \(didValidationError)")
+            } catch let error as DIDValidatorError {
+                #expect(error.description == didValidationError)
+            } catch {
+                Issue.record("Unexpected error while validating \(invalidDID): \(error)")
+            }
         }
     }
 }
