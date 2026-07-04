@@ -36,6 +36,19 @@ ATIdentityTools is fully open source under the [Apache 2.0 license](https://gith
 ### DID Documents
 
 - ``DIDDocument``
+- ``DIDDocument/Context``
+- ``DIDDocument/DIDController``
+- ``DIDDocument/DIDService``
+- ``DIDDocument/DIDService/DIDRelativeURI``
+- ``DIDDocument/DIDService/DIDServiceType``
+- ``DIDDocument/DIDService/DIDServiceEndpoint``
+- ``DIDDocument/DIDAuthentication``
+- ``DIDDocument/DIDVerificationMethod``
+- ``DIDDocument/DIDVerificationMethodOrReference``
+
+### Utilities
+
+- ``URIFragmentValidator``
 
 ### Error Handling
 
