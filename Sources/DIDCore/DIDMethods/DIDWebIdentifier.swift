@@ -80,6 +80,10 @@ public struct DIDWebIdentifier: DIDProtocol {
             throw DIDValidatorError.methodSegmentStartsOrEndsWithColon
         }
 
+        guard !identifier.contains(":") else {
+            throw DIDValidatorError.methodSegmentStartsOrEndsWithColon
+        }
+
         let methodComponent = components[1]
         guard !methodComponent.isEmpty else {
             throw DIDValidatorError.emptyMethodName
@@ -103,12 +107,18 @@ public struct DIDWebIdentifier: DIDProtocol {
             throw DIDValidatorError.exceedsMaximumSize
         }
 
-        _ = try Self.convertDIDWebToURL(identifier: String(components[2]))
+        try Self.validate(didIdentifier: identifier)
+
+        _ = try Self.convertDIDWebToURL(identifier: identifier)
     }
 
     /// Converts the identifier portion of a `did:web` to a URL.
     ///
     /// - Parameter identifier: The identifier portion of the decentralized identifier (DID).
+    /// - Returns: A URL representation of the `did:web` identifier.
+    ///
+    /// - Throws: `DIDValidatorError` if the identifier cannot be represented as a valid URL or uses a
+    /// non-localhost port number.
     public static func convertDIDWebToURL(identifier: String) throws -> URL {
         guard var urlComponents = URLComponents(string: identifier) else {
             throw DIDValidatorError.invalidURL(url: identifier)
