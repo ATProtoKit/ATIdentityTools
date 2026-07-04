@@ -199,7 +199,7 @@ public actor HandleResolver: Sendable {
                 ipAddressResults.append(recordResult)
             }
 
-            return self.backupNameserverIPs
+            return ipAddressResults
         } catch {
             return nil
         }
