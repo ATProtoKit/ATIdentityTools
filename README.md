@@ -65,7 +65,7 @@ do {
         let data = try await didResolver.resolveATProtocolData(for: did)
         print("Resolved AT Protocol Data: \(data)")
 
-        if data.handle == handle {
+        if data.handle != handle {
             print("Handle mismatch.")
         }
     } else {

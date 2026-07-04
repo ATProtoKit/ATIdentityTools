@@ -98,7 +98,7 @@ extension DIDProtocol {
     ///
     /// - Parameter didIdentifier: The identifier portion of the DID.
     ///
-    /// - Throws: `DIDValidatorError` if there are any disallowed characters, the percentage encoding is
+    /// - Throws: `DIDValidatorError` if there are disallowed characters, the percentage encoding is
     /// incorrect, or there's a trailing colon in the end.
     public static func validate(didIdentifier: String) throws {
         let allowedCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")

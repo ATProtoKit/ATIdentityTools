@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// Represents a DID document in the AT Protocol, containing crucial information fo
+/// Represents a DID document in the AT Protocol, containing crucial information for
 /// AT Protocol functionality.
 ///
 /// The DID document includes the decentralized identifier (DID), verification methods, and
@@ -53,7 +53,11 @@ public struct DIDDocument: Codable, Equatable {
     // MARK: @context -
     /// Represents the `@context` field in a DID Document, which defines the JSON-LD processing context.
     public enum Context: Codable, Equatable {
+
+        /// A single JSON-LD context URL.
         case string(String)
+
+        /// An ordered list of JSON-LD context URLs.
         case array([String])
 
         public init(from decoder: Decoder) throws {
@@ -107,7 +111,7 @@ public struct DIDDocument: Codable, Equatable {
             }
         }
 
-        /// Attempts to parse either a single or an array of DIDs from any input.
+        /// Attempts to parse a single DID or an array of DIDs from the input.
         ///
         /// - Parameter input: An array of `DID` objects.
         /// - Returns: An instance of `DIDController`, filled with one of the cases.
@@ -434,7 +438,11 @@ public struct DIDDocument: Codable, Equatable {
     /// Represents an entry in `verificationMethod`, which can be either a reference to a verification method
     /// by URI or an inline verification method definition.
     public enum DIDVerificationMethodOrReference: Codable, Equatable {
+
+        /// A relative URI reference to a verification method.
         case reference(DIDService.DIDRelativeURI)
+
+        /// An inline verification method object.
         case method(DIDVerificationMethod)
 
         public init(from decoder: Decoder) throws {
@@ -459,7 +467,7 @@ public struct DIDDocument: Codable, Equatable {
     // MARK: Validation -
     /// Validates W3C compliance rules such as unique service IDs.
     ///
-    /// - Throws: `DIDDocumentValidatorError` if any W3C rules are violated.
+    /// - Throws: `DIDDocumentValidatorError` if W3C rules are violated.
     public func validateW3CCompliance() throws {
         guard let serviceArray = service else { return }
 
@@ -475,7 +483,7 @@ public struct DIDDocument: Codable, Equatable {
 
     /// Validates AT Protocol-specific constraints on the DID Document.
     ///
-    /// - Throws: `DIDDocumentValidatorError` if any AT Protocol-related requirements are not met.
+    /// - Throws: `DIDDocumentValidatorError` if AT Protocol-related requirements are not met.
     public func validateATProtocolCompliance() throws {
         guard let documentController = controller else {
             throw DIDDocumentValidatorError.missingOrInvalidSigningKey

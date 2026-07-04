@@ -50,8 +50,8 @@ public struct MemoryCache: DIDCache {
         }
 
         let now = Date()
-        let isExpired = now > cacheValue.updateAt.addingTimeInterval(self.maxTTL)
-        let isStale = now > cacheValue.updateAt.addingTimeInterval(self.staleTTL)
+        let isExpired = now > cacheValue.updateAt.addingTimeInterval(self.maxTTL / 1_000)
+        let isStale = now > cacheValue.updateAt.addingTimeInterval(self.staleTTL / 1_000)
 
         return CacheResult(
             did: did,

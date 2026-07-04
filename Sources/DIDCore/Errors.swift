@@ -71,7 +71,7 @@ public enum DIDError: Error, LocalizedError, CustomStringConvertible {
         }
     }
 
-    /// The original underlying cause, if any.
+    /// The original underlying cause, when available.
     public var cause: Error? {
         switch self {
             case let .invalidDID(_, _, cause),
