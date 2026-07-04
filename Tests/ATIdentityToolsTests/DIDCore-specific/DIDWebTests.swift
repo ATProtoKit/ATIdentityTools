@@ -14,13 +14,13 @@ public struct `did:web` {
     @Suite
     public struct `Identify did:web DIDs` {
 
-        @Test(arguments: DIDs.valid)
+        @Test(arguments: DIDWebTestDIDs.valid)
         public func `Identify all valid did:web DIDs`(did: String, entry: String) {
             let isValid = DIDWebIdentifier.isDIDWeb(did)
             #expect(isValid == true, "DID \(did) should be valid.")
         }
 
-        @Test(arguments: zip(DIDs.invalid.keys, DIDs.invalid.values))
+        @Test(arguments: DIDWebTestDIDs.invalid)
         public func `Identify all invalid did:web DIDs`(invalidDID: String, didValidationError: String) {
             let isValid = DIDWebIdentifier.isDIDWeb(invalidDID)
             #expect(isValid == false, "DID \(invalidDID) shouldn't be valid.")
