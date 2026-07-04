@@ -106,7 +106,7 @@ public actor HandleResolver: Sendable {
             // Return as soon as one task gives a non-nil result.
             for try await result in group {
                 if let found = result {
-                    group.cancelAll() // Cancels any unfinished tasks.
+                    group.cancelAll() // Cancels unfinished tasks.
                     return found
                 }
             }
