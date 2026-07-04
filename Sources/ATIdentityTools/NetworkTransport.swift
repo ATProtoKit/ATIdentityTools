@@ -11,24 +11,29 @@ import FoundationNetworking
 #endif
 
 /// Performs HTTP requests for resolver implementations.
-protocol NetworkTransport: Sendable {
+public protocol NetworkTransport: Sendable {
 
     /// Executes a URL request and returns an HTTP response with its raw body data.
+    ///
+    /// - Parameter urlRequest: The URL request to execute.
+    /// - Returns: A tuple containing the received `HTTPURLResponse` (`httpURLResponse`) and the raw response body `Data` (`responseBodyData`).
     func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data)
 }
 
 /// Uses a `URLSession` to fulfill `NetworkTransport` requests.
-struct URLSessionNetworkTransport: NetworkTransport {
+public struct URLSessionNetworkTransport: NetworkTransport {
+
+    /// The underlying `URLSession` used to perform network requests.
     private let urlSession: URLSession
 
     /// Creates a session-backed network transport.
     ///
     /// - Parameter urlSession: The session used to perform requests.
-    init(urlSession: URLSession = .shared) {
+    public init(urlSession: URLSession = .shared) {
         self.urlSession = urlSession
     }
 
-    func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data) {
+    public func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data) {
         let (responseBodyData, urlResponse) = try await urlSession.data(for: urlRequest)
 
         guard let httpURLResponse = urlResponse as? HTTPURLResponse else {

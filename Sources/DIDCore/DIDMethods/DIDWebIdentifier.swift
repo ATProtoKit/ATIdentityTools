@@ -15,6 +15,7 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// This can only be `.web`.
     public private(set) var method: DIDMethod = .web
 
+    /// The method-specific identifier component.
     public var identifier: String
 
     /// The prefix of of the decentralized identifier (DID).
@@ -22,6 +23,7 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// This can only be `did`.
     public static let prefix: String = "did"
 
+    /// The maximum length of the decentralized identifier (DID).
     public static let maxCount: Int = 2_048
 
     /// Initializes a `DID` object by passing the raw string.
@@ -40,6 +42,13 @@ public struct DIDWebIdentifier: DIDProtocol {
         self.identifier = String(components[2])
     }
 
+    /// Validates the `did:web` decentralized identifier (DID).
+    ///
+    /// - Parameter did: The `did:web` decentralized identifier (DID) to validate.
+    ///
+    /// - Throws: `DIDValidatorError` if the DID is empty, malformed, uses another method, exceeds
+    /// length limits, contains an invalid method-specific identifier, or uses an unsupported `did:web`
+    /// URL form.
     public static func validate(did: String) throws {
         guard did.count > 0 else {
             throw DIDValidatorError.emptyDID
