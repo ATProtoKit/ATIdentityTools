@@ -29,15 +29,62 @@ public actor HandleResolver: Sendable {
     /// An array of IP addresses for the backup nameservers. Optional.
     public var backupNameserverIPs: [String]? = []
 
+    /// A typealias function type that performs a DNS TXT lookup for the given name using a timeout and
+    /// optional servers, returning the TXT record strings.
+    ///
+    /// - Parameters:
+    ///   - name: The DNS name to query. (Example: "_atproto.example.com").
+    ///   - timeout: The timeout, in seconds, to apply to the lookup.
+    ///   - servers: An optional list of DNS server IP addresses to use for the query. Optional.
+    /// - Returns: An array of TXT record strings returned by the DNS query.
+    internal typealias DNSLookup = @Sendable (_ name: String, _ timeout: Int, _ servers: [String]?) async throws -> [String]
+
+    /// A function used to perform DNS TXT lookups for handle resolution.
+    private let dnsLookup: DNSLookup
+
+    /// The URL session used to perform HTTP-based handle resolution requests.
+    private let urlSession: URLSession
+
+    /// The default, production DNS TXT lookup implementation for `HandleResolver`, which returns an array
+    /// of TXT record settings returned by the DNS query..
+    private static let liveDNSLookup: DNSLookup = { name, timeout, servers in
+        try await Task.detached(priority: .utility) { () throws -> [String] in
+            var options = CAresDNSResolver.Options.default
+            options.timeoutMillis = Int32(timeout * 1_000)
+            options.servers = servers
+            let resolver = try AsyncDNSResolver(options: options)
+            let txtResults = try await resolver.queryTXT(name: name)
+            return txtResults.map(\.txt)
+        }.value
+    }
+
     /// Initializes an instance of `HandleResolver`.
     ///
     /// - Parameter options: A list of options for resolving handles. Optional. Defaults to `nil`.
     public init(options: HandleResolverOptions? = nil) {
+        self.init(options: options, dnsLookup: Self.liveDNSLookup, urlSession: .shared)
+    }
+
+    /// Initializes a `HandleResolver` with custom DNS and HTTP clients.
+    ///
+    /// This initializer is useful for tests that need deterministic resolver behavior.
+    ///
+    /// - Parameters:
+    ///   - options: A list of options for resolving handles. Optional. Defaults to `nil`.
+    ///   - dnsLookup: A DNS TXT lookup implementation.
+    ///   - urlSession: The URL session used for HTTP-based handle resolution.
+    internal init(
+        options: HandleResolverOptions? = nil,
+        dnsLookup: @escaping DNSLookup,
+        urlSession: URLSession
+    ) {
         let timeout = options?.timeout ?? 3
         let backupNameservers = options?.backupNameservers
 
         self.timeout = timeout
         self.backupNameservers = backupNameservers
+        self.dnsLookup = dnsLookup
+        self.urlSession = urlSession
     }
 
     /// Resolves a handle to get a DID Document.
@@ -72,15 +119,9 @@ public actor HandleResolver: Sendable {
     ///
     /// - Parameter handle: The handle to resolve.
     /// - Returns: The DID Document, or `nil` (if it can't find a valid one).
-    private func resolveDNS(with handle: String) async throws -> String? {
+    func resolveDNS(with handle: String) async throws -> String? {
         do {
-            let chunkedResults = try await Task.detached(priority: .utility) { () throws -> [String] in
-                var options = CAresDNSResolver.Options.default
-                options.timeoutMillis = Int32(self.timeout * 1_000)
-                let resolver = try AsyncDNSResolver(options: options)
-                let txtResults = try await resolver.queryTXT(name: "\(Self.subdomain).\(handle)")
-                return txtResults.map { $0.txt }
-            }.value
+            let chunkedResults = try await self.dnsLookup("\(Self.subdomain).\(handle)", self.timeout, nil)
 
             return await self.parseDNSResult(chuckedResult: chunkedResults)
         } catch {
@@ -101,12 +142,8 @@ public actor HandleResolver: Sendable {
                 throw URLError(.badURL)
             }
 
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = TimeInterval(self.timeout)
-            let session = URLSession(configuration: config)
-
             do {
-                let (data, _) = try await session.data(from: wellKnownURL)
+                let (data, _) = try await self.urlSession.data(from: wellKnownURL)
 
                 // Convert data to text and get the first non-empty line.
                 if let text = String(data: data, encoding: .utf8),
@@ -138,15 +175,11 @@ public actor HandleResolver: Sendable {
                     return nil
                 }
 
-                var options = CAresDNSResolver.Options.default
-                options.servers = backupIPAddresses
-                options.timeoutMillis = Int32(self.timeout * 1_000)
-                let resolver = try AsyncDNSResolver(options: options)
-                let txtResults = try await resolver.queryTXT(name: "\(Self.subdomain).\(handle)")
-
-                for txtResult in txtResults {
-                    chunkedResults.append(txtResult.txt)
-                }
+                chunkedResults = try await self.dnsLookup(
+                    "\(Self.subdomain).\(handle)",
+                    self.timeout,
+                    backupIPAddresses
+                )
 
                 return await self.parseDNSResult(chuckedResult: chunkedResults)
             } catch {
