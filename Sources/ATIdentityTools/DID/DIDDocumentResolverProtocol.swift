@@ -55,8 +55,7 @@ public protocol DIDDocumentResolverProtocol {
     ///
     /// - Parameters:
     ///   - did: The decentralized identifier (DID) attached to the DID Document.
-    ///   - willForceRefresh: Determines whether the method should bypass any cached values and
-    ///   forcefully refresh.
+    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
     /// - Returns: A `DIDDocument` object, containing the valid DID Document from the given
     /// decentralized identifier (DID).
     mutating func resolve(did: String, willForceRefresh: Bool) async throws -> DIDDocument
@@ -65,8 +64,7 @@ public protocol DIDDocumentResolverProtocol {
     ///
     /// - Parameters:
     ///   - did: The decentralized identifier (DID) to resolve.
-    ///   - willForceRefresh: Determines whether the method should bypass any cached values and
-    ///   forcefully refresh.
+    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
     /// - Returns: An `ATProtoData` object, containing extracted metadata specific to the AT Protocol.
     ///
     /// - Throws: An error if the resolution or parsing fails.
@@ -86,8 +84,7 @@ public protocol DIDDocumentResolverProtocol {
     ///   - did: The decentralized identifier (DID) attached to the signature.
     ///   - data: The original message that was signed.
     ///   - signature: The signature to verify.
-    ///   - willForceRefresh: Determines whether the method should bypass any cached values and
-    ///   forcefully refresh.
+    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
     /// - Returns: `true` if the signature is valid, or `false` if it isn't.
     mutating func isSignatureValid(for did: String, data: Data, signature: Data, willForceRefresh: Bool) async throws -> Bool
 }
