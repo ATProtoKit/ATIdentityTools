@@ -63,7 +63,7 @@ public struct DIDResolver: DIDDocumentResolverProtocol {
 
     public func resolveRawDIDDocument(did: String) async throws -> String {
         let splitdDID = did.split(separator: ":")
-        guard splitdDID[0] == "did" else {
+        guard splitdDID.count >= 3, splitdDID[0] == "did" else {
             throw ATIdentityToolsError.poorlyFormattedDID(did: did)
         }
 

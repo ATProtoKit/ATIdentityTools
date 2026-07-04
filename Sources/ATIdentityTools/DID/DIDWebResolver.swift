@@ -47,7 +47,7 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
 
         let urlPath: String
 
-        guard decodedParts.count > 1 else {
+        guard decodedParts.count >= 1, let host = decodedParts.first, !host.isEmpty else {
             throw ATIdentityToolsError.poorlyFormattedDID(did: did)
         }
 
@@ -55,7 +55,7 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
             throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
         }
 
-        urlPath = "https://\(decodedParts[0])\(self.docPath)"
+        urlPath = "https://\(host)\(self.docPath)"
 
         var finalURLComponent = URLComponents(string: urlPath)
 
@@ -73,11 +73,7 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
             request.setValue("application/did+ld+json,application/json", forHTTPHeaderField: "Accept")
             request.httpMethod = "GET"
 
-            let (data, response) = try await urlSession.data(for: request)
-
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw URLError(.badServerResponse)
-            }
+            let (httpResponse, data) = try await networkTransport.response(for: request)
 
             switch httpResponse.statusCode {
                 case 200:
@@ -88,11 +84,23 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
                     return responseString
                 default:
                     throw DIDResolverError.requestFailed(
-                        resolver: "DIDPLCResolver",
+                        resolver: "DIDWebResolver",
                         code: httpResponse.statusCode,
                         message: HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode)
                     )
             }
         }
+    }
+
+    /// Initializes a new instance of `DIDWebResolver` with a custom transport.
+    ///
+    /// - Parameters:
+    ///   - timeout: The time the request can take before it times out, in milliseconds.
+    ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional.
+    ///   - networkTransport: The transport used to perform HTTP requests.
+    internal init(timeout: Int, didCache: DIDCache? = nil, networkTransport: NetworkTransport) {
+        self.timeout = timeout
+        self.didCache = didCache
+        self.networkTransport = networkTransport
     }
 }
