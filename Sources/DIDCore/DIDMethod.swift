@@ -18,9 +18,6 @@ public enum DIDMethod: String, Codable, Sendable, Equatable, CaseIterable {
     /// The `did:web` method.
     case web = "web"
 
-    /// A collection of supported `did` "blessed" types.
-    public static let didMethods: [any DIDProtocol.Type] = [
-        DIDPLCIdentifier.self,
-        DIDWebIdentifier.self
-    ]
+    /// A collection of supported `did` "blessed" methods. Defaults to `Self.allCases`.
+    public static let didMethods: [DIDMethod] = Self.allCases
 }
