@@ -120,32 +120,29 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// - Throws: `DIDValidatorError` if the identifier cannot be represented as a valid URL or uses a
     /// non-localhost port number.
     public static func convertDIDWebToURL(identifier: String) throws -> URL {
-        guard var urlComponents = URLComponents(string: identifier) else {
+        let decodedIdentifier = identifier
+            .replacingOccurrences(of: "%3A", with: ":")
+            .replacingOccurrences(of: "%3a", with: ":")
+
+        let isLocalhost = decodedIdentifier == "localhost" || decodedIdentifier.hasPrefix("localhost:")
+        let scheme = isLocalhost ? "http" : "https"
+
+        guard var urlComponents = URLComponents(string: "\(scheme)://\(decodedIdentifier)") else {
             throw DIDValidatorError.invalidURL(url: identifier)
         }
 
-        if urlComponents.host == "localhost" {
-            urlComponents.scheme = "http"
+        guard let host = urlComponents.host, !host.isEmpty else {
+            throw DIDValidatorError.invalidURL(url: identifier)
+        }
 
-            guard let localhostPort = urlComponents.port,
-                  let localhostURL = URL(string: "http://localhost:\(localhostPort)") else {
-                throw DIDValidatorError.invalidURL(url: identifier)
-            }
-
-            return localhostURL
-        } else {
+        if host != "localhost" {
             guard urlComponents.port == nil else {
                 throw DIDValidatorError.urlHasPortNumberWithoutLocalhost
             }
         }
 
-        let allowedWebsiteCharacters = CharacterSet.uppercaseLetters
-            .union(.lowercaseLetters)
-            .union(.decimalDigits)
-            .union(CharacterSet(charactersIn: "-._~"))
-
-        guard identifier.rangeOfCharacter(from: allowedWebsiteCharacters.inverted) == nil else {
-            throw DIDValidatorError.invalidURL(url: identifier)
+        if urlComponents.path.isEmpty {
+            urlComponents.path = "/"
         }
 
         guard let newURL = urlComponents.url else {
