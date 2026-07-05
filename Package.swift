@@ -36,10 +36,17 @@ let package = Package(
                 .product(name: "ATCommonWeb", package: "atcommontools"),
                 .product(name: "ATCryptography", package: "atcryptography"),
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver")
+            ],
+            resources: [
+                .process("PrivacyInfo.xcprivacy")
             ]
         ),
         .target(
-            name: "DIDCore"),
+            name: "DIDCore",
+            resources: [
+                .process("PrivacyInfo.xcprivacy")
+            ]
+        ),
         .testTarget(
             name: "ATIdentityToolsTests",
             dependencies: ["ATIdentityTools", "DIDCore"]
