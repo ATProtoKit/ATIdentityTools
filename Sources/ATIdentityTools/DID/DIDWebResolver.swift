@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import DIDCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif

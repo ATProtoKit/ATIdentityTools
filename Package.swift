@@ -32,6 +32,7 @@ let package = Package(
         .target(
             name: "ATIdentityTools",
             dependencies: [
+                "DIDCore",
                 .product(name: "ATCommonTools", package: "atcommontools"),
                 .product(name: "ATCommonWeb", package: "atcommontools"),
                 .product(name: "ATCryptography", package: "atcryptography"),
