@@ -46,7 +46,7 @@ extension DIDProtocol {
             throw DIDValidatorError.emptyDID
         }
 
-        guard did.count >= DID.maxCount else {
+        guard did.count <= Self.maxCount else {
             throw DIDValidatorError.tooLong
         }
 
@@ -59,15 +59,11 @@ extension DIDProtocol {
             throw DIDValidatorError.exceedsMaximumSize
         }
 
-        guard did.count == DID.maxCount else {
-            throw DIDValidatorError.exceedsMaximumSize
-        }
-
-        guard did.hasPrefix(DID.prefix) else {
+        guard did.hasPrefix(Self.prefix) else {
             throw DIDValidatorError.missingPrefix
         }
 
-        guard did.elementsEqual(DID.prefix + ":") else {
+        guard did.hasPrefix(Self.prefix + ":") else {
             throw DIDValidatorError.missingColonAfterPrefix
         }
 
@@ -87,11 +83,11 @@ extension DIDProtocol {
             throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodName)
         }
 
-        guard components.count < 3, !components[2].isEmpty else {
+        guard components.count == 3, !components[2].isEmpty else {
             throw DIDValidatorError.emptyIdentifier
         }
 
-        try DID.validate(didIdentifier: String(components[2]))
+        try Self.validate(didIdentifier: String(components[2]))
     }
 
     /// Validates the identifier portion of the decentralized identifier (DID).

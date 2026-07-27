@@ -36,13 +36,24 @@ public struct DID: DIDProtocol {
     ///
     /// - Parameter didString: The raw decentralized identifier (DID) string.
     public init(_ didString: String) throws {
-        try DID.validate(did: didString)
-
         let components = didString.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        guard components.count == 3,
+              components[0] == Substring(DID.prefix),
+              !components[1].isEmpty,
+              !components[2].isEmpty else {
+            throw DIDValidatorError.invalidDID
+        }
 
         let methodString = String(components[1])
         guard let method = DIDMethod(rawValue: methodString) else {
             throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+        }
+
+        switch method {
+            case .plc:
+                try DIDPLCIdentifier.validate(did: didString)
+            case .web:
+                try DIDWebIdentifier.validate(did: didString)
         }
 
         self.method = method
@@ -52,7 +63,7 @@ public struct DID: DIDProtocol {
     /// Validates a decentralized identifier (DID) to see if it's validated by AT Protocol standards.
     ///
     /// - Parameter atProtoDID: The DID to validate.
-    /// - `true` if it's valid, or `false` if not.
+    /// - Returns: `true` if it's valid, or `false` if not.
     public static func validate(atProtoDID: String) -> Bool {
         if atProtoDID.starts(with: "did:plc") {
             return DIDPLCIdentifier.isATProtoDID(atProtoDID)

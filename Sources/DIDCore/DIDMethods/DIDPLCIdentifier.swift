@@ -58,6 +58,10 @@ public struct DIDPLCIdentifier: DIDProtocol {
             throw DIDValidatorError.missingColonAfterPrefix
         }
 
+        guard components.count == 3, !components[2].isEmpty else {
+            throw DIDValidatorError.emptyIdentifier
+        }
+
         let methodComponent = components[1]
         guard !methodComponent.isEmpty else {
             throw DIDValidatorError.emptyMethodName
