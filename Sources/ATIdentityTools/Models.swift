@@ -53,6 +53,29 @@ public struct DIDResolverOptions: Sendable {
     }
 }
 
+/// A verified AT Protocol identity.
+public struct VerifiedIdentity: Sendable, Equatable {
+
+    /// The normalized handle.
+    public let handle: String
+
+    /// The decentralized identifier (DID).
+    public let did: String
+
+    /// The validated Personal Data Server (PDS) URL.
+    public let pds: URL
+
+    /// Initializes a verified identity.
+    ///
+    /// - Parameters:
+    ///   - handle: The normalized handle.
+    ///   - did: The decentralized identifier (DID).
+    ///   - pds: The validated Personal Data Server (PDS) URL.
+    public init(handle: String, did: String, pds: URL) {
+        self.handle = handle
+        self.did = did
+        self.pds = pds
+    }
 }
 
 /// A container of an AT Protocol identity.
