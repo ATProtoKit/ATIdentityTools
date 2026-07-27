@@ -9,17 +9,27 @@ import Foundation
 import ATCommonWeb
 
 /// A list of options as a result of resolving a handle.
-public struct HandleResolverOptions {
+public struct HandleResolverOptions: Sendable {
 
     /// The amount of seconds before the request times out. Optional.
     public let timeout: Int?
 
     /// An array of backup nameservers for the identity. Optional.
     public let backupNameservers: [String]?
+
+    /// Creates an instance of `HandleResolverOptions` with handle resolver options.
+    ///
+    /// - Parameters:
+    ///   - timeout: The number of seconds before a request times out. Optional. Defaults to `nil`.
+    ///   - backupNameservers: Backup nameserver host names or IP addresses. Optional. Defaults to `nil`.
+    public init(timeout: Int? = nil, backupNameservers: [String]? = nil) {
+        self.timeout = timeout
+        self.backupNameservers = backupNameservers
+    }
 }
 
 /// A list of options as a result of resolving a decentralized identifier (DID).
-public struct DIDResolverOptions {
+public struct DIDResolverOptions: Sendable {
 
     /// The amount of seconds before the request times out. Optional.
     public let timeout: Int?
@@ -29,6 +39,20 @@ public struct DIDResolverOptions {
 
     /// A model that caches decentralized identifiers (DIDs).
     public let didCache: DIDCache?
+
+    /// Create an instance `DIDResolverOptions` with decentralized identifier (DID) resolver options.
+    ///
+    /// - Parameters:
+    ///   - timeout: The number of seconds before a request times out. Optional. Defaults to `nil`.
+    ///   - plcURL: The PLC directory URL. Optional. Defaults to `nil`.
+    ///   - didCache: The DID document cache. Optional. Defaults to `nil`.
+    public init(timeout: Int? = nil, plcURL: URL? = nil, didCache: DIDCache? = nil) {
+        self.timeout = timeout
+        self.plcURL = plcURL
+        self.didCache = didCache
+    }
+}
+
 }
 
 /// A container of an AT Protocol identity.
