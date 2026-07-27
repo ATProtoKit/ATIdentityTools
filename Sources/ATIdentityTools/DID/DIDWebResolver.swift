@@ -29,10 +29,10 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     /// Initializes a new instance of `DIDWebResolver`.
     ///
     /// - Parameters:
-    ///   - timeout: The time the request can take before it times out, in milliseconds. Defaults to `3000`.
+    ///   - timeout: The time the request can take before it times out, in seconds. Defaults to `3`.
     ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional. Defaults to `nil`.
     ///   - urlSession: The URL session instances used for requests. Defaults to `.shared`.
-    public init(timeout: Int, didCache: DIDCache? = nil, urlSession: URLSession) {
+    public init(timeout: Int = 3, didCache: DIDCache? = nil, urlSession: URLSession = .shared) {
         self.init(
             timeout: timeout,
             didCache: didCache,
@@ -96,7 +96,7 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     /// Initializes a new instance of `DIDWebResolver` with a custom transport.
     ///
     /// - Parameters:
-    ///   - timeout: The time the request can take before it times out, in milliseconds.
+    ///   - timeout: The time the request can take before it times out, in seconds.
     ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional.
     ///   - networkTransport: The transport used to perform HTTP requests.
     internal init(timeout: Int, didCache: DIDCache? = nil, networkTransport: NetworkTransport) {

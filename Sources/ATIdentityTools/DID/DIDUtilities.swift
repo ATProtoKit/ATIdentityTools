@@ -16,13 +16,13 @@ public enum DIDUtilities {
     /// for cancellations.
     ///
     /// - Parameters:
-    ///   - milliseconds: The time in milliseconds before the operation times out.
+    ///   - seconds: The time in seconds before the operation times out.
     ///   - operation: The async closure to execute.
     /// - Returns: The result of the operation if completed within time.
     ///
     /// - Throws: `CancellationError` if the task times out or is cancelled.
     public static func timed<T: Sendable>(
-        milliseconds: UInt64,
+        seconds: UInt64,
         operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
@@ -31,7 +31,7 @@ public enum DIDUtilities {
             }
 
             group.addTask {
-                let nanoseconds = milliseconds.multipliedReportingOverflow(by: 1_000_000)
+                let nanoseconds = seconds.multipliedReportingOverflow(by: 1_000_000_000)
                 guard !nanoseconds.overflow else {
                     throw TimeoutError.timeout
                 }

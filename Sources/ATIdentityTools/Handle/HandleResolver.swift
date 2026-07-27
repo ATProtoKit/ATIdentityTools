@@ -139,6 +139,7 @@ public actor HandleResolver: Sendable {
     public func resolveHTTP(with handle: String) async throws -> String? {
         try await DIDUtilities.timed(milliseconds: UInt64(self.timeout)) {
             guard let host = URL(string: "https://\(handle)"),
+        return try await DIDUtilities.timed(seconds: UInt64(self.timeout)) {
                   let wellKnownURL = URL(string: "/.well-known/atproto-did", relativeTo: host) else {
                 throw URLError(.badURL)
             }
@@ -168,6 +169,7 @@ public actor HandleResolver: Sendable {
     /// - Returns: A DID Document, or `nil` (if it can't find a valid one).
     public func resolveDNSBackup(with handle: String) async throws -> String? {
         try await DIDUtilities.timed(milliseconds: UInt64(self.timeout)) {
+        return try await DIDUtilities.timed(seconds: UInt64(self.timeout)) {
             do {
                 var chunkedResults: [String] = []
 

@@ -79,7 +79,7 @@ public func makeResolverFixture() async throws -> ResolverFixture {
 
     var resolver = DIDResolver(
         options: DIDResolverOptions(
-            timeout: 3_000,
+            timeout: 3,
             plcURL: URL(string: "http://plc.test"),
             didCache: nil
         ),
@@ -131,7 +131,7 @@ public func makeDIDCacheFixture(didCache: MemoryCache) async throws -> DIDCacheF
 
     let resolver = DIDResolver(
         options: DIDResolverOptions(
-            timeout: 3_000,
+            timeout: 3,
             plcURL: URL(string: "http://plc.test"),
             didCache: didCache
         ),
@@ -153,4 +153,3 @@ public func makeTestPort() -> Int {
     let value = Int(raw.prefix(4), radix: 16) ?? 0
     return 20_000 + (value % 10_000)
 }
-
