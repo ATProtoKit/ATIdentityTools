@@ -100,7 +100,7 @@ extension DIDDocumentResolverProtocol {
         let didDocument = try decoder.decode(DIDDocument.self, from: jsonData)
 
         guard didDocument.id == did else {
-            throw ATIdentityToolsError.poorlyFormattedDIDDocument(did: did)
+            throw ATIdentityToolsError.didDocumentIDMismatch(expected: did, actual: didDocument.id)
         }
 
         return didDocument

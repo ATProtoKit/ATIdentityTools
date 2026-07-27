@@ -43,6 +43,13 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
     /// - Parameter did: The `did:web` that contains the unsupported web path.
     case unsupportedDIDWebPath(did: String)
 
+    /// The DID document identifier does not match the requested DID.
+    ///
+    /// - Parameters:
+    ///   - expected: The requested DID.
+    ///   - actual: The identifier in the DID document.
+    case didDocumentIDMismatch(expected: String, actual: String)
+
     public var errorDescription: String? {
         switch self {
             case .invalidJSON:
@@ -59,6 +66,8 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
                 return "The DID Document for '\(did)' is incomplete."
             case .unsupportedDIDWebPath(let did):
                 return "The web path for '\(did)' is unsupported."
+            case .didDocumentIDMismatch(let expected, let actual):
+                return "The DID document identifier '\(actual)' does not match the requested DID '\(expected)'."
         }
     }
 
@@ -113,15 +122,79 @@ public enum DIDResolverError: Error, LocalizedError, CustomStringConvertible {
 /// Errors that can occur while resolving handles.
 public enum HandleResolverError: Error, LocalizedError, CustomStringConvertible {
 
-    /// The handle does not include a valid decentralized identifier (DID).
+    /// The handle does not include a valid Decentralized Identifier (DID).
     ///
     /// - Parameter handle: The invalid handle.
     case didNotFound(handle: String)
+
+    /// The handle is not syntactically valid.
+    ///
+    /// - Parameter handle: The invalid handle.
+    case invalidHandle(handle: String)
+
+    /// DNS returned more than one distinct valid Decentralized Identifier (DID).
+    ///
+    /// - Parameter handle: The handle with conflicting DNS records.
+    case conflictingDNSRecords(handle: String)
 
     public var errorDescription: String? {
         switch self {
             case .didNotFound(let handle):
                 return "No DID found for handle: \(handle)"
+            case .invalidHandle(let handle):
+                return "The handle '\(handle)' is invalid."
+            case .conflictingDNSRecords(let handle):
+                return "DNS returned conflicting DIDs for handle: \(handle)"
+        }
+    }
+
+    public var description: String {
+        return errorDescription ?? String(describing: self)
+    }
+}
+
+/// Errors that can occur while establishing bidirectional  AT Protocol identity relationships.
+public enum VerifiedIdentityError: Error, Equatable, LocalizedError, CustomStringConvertible {
+
+    /// Handle resolution did not return a Decentralized Identifier (DID).
+    ///
+    /// - Parameter handle: The normalized handle.
+    case didNotFound(handle: String)
+
+    /// The DID document does not claim the resolved handle with a clean `at://` URI.
+    ///
+    /// - Parameters:
+    ///   - handle: The normalized handle.
+    ///   - did: The resolved Decentralized Identifier (DID).
+    case handleClaimMismatch(handle: String, did: String)
+
+    /// The AT Protocol signing key is missing or malformed.
+    ///
+    /// - Parameter did: The resolved Decentralized Identifier (DID).
+    case invalidSigningKey(did: String)
+
+    /// The AT Protocol PDS service is missing or malformed.
+    ///
+    /// - Parameter did: The resolved Decentralized Identifier (DID).
+    case invalidPDSService(did: String)
+
+    /// The Personal Data Server (PDS) service URL is not safe for production identity verification.
+    ///
+    /// - Parameter url: The rejected Personal Data Server (PDS) URL.
+    case invalidPDSURL(url: String)
+
+    public var errorDescription: String? {
+        switch self {
+            case .didNotFound(let handle):
+                return "No DID was found for handle '\(handle)'."
+            case .handleClaimMismatch(let handle, let did):
+                return "The DID document for '\(did)' does not claim the handle '\(handle)'."
+            case .invalidSigningKey(let did):
+                return "The DID document for '\(did)' has no valid AT Protocol signing key."
+            case .invalidPDSService(let did):
+                return "The DID document for '\(did)' has no valid AT Protocol PDS service."
+            case .invalidPDSURL(let url):
+                return "The PDS URL '\(url)' is not a secure root URL."
         }
     }
 
