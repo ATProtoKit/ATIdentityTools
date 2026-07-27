@@ -41,34 +41,27 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     }
 
     public func resolveRawDIDDocument(did: String) async throws -> String {
-        let parsedID = did.split(separator: ":").dropFirst(2).joined(separator: ":")
-        let parts = parsedID.split(separator: ":").map { String($0) }
-
-        let decodedParts = parts.map { $0.decodedFromURIComponent }
-
-        let urlPath: String
-
-        guard decodedParts.count >= 1, let host = decodedParts.first, !host.isEmpty else {
+        let identifier: DIDWebIdentifier
+        do {
+            identifier = try DIDWebIdentifier(did)
+        } catch {
+            if did.split(separator: ":", omittingEmptySubsequences: false).count > 3 {
+                throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
+            }
             throw ATIdentityToolsError.poorlyFormattedDID(did: did)
         }
 
-        guard decodedParts.count == 1 else {
-            throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
-        }
-
-        urlPath = "https://\(host)\(self.docPath)"
-
-        var finalURLComponent = URLComponents(string: urlPath)
-
-        if finalURLComponent?.host == "localhost" {
-            finalURLComponent?.scheme = "http"
-        }
-
-        guard let finalURL = finalURLComponent?.url else {
+        let baseURL = try DIDWebIdentifier.convertDIDWebToURL(identifier: identifier.identifier)
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw URLError(.badURL)
         }
+        components.path = self.docPath
 
-        return try await DIDUtilities.timed(milliseconds: UInt64(self.timeout)) {
+        guard let finalURL = components.url, timeout > 0 else {
+            throw TimeoutError.timeout
+        }
+
+        return try await DIDUtilities.timed(seconds: UInt64(self.timeout)) {
             var request = URLRequest(url: finalURL)
 
             request.setValue("application/did+ld+json,application/json", forHTTPHeaderField: "Accept")

@@ -63,17 +63,28 @@ public struct DIDResolver: DIDDocumentResolverProtocol {
     }
 
     public func resolveRawDIDDocument(did: String) async throws -> String {
-        let splitdDID = did.split(separator: ":")
-        guard splitdDID.count >= 3, splitdDID[0] == "did" else {
+        let components = did.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        guard components.count == 3,
+              components[0] == "did",
+              !components[1].isEmpty,
+              !components[2].isEmpty else {
             throw ATIdentityToolsError.poorlyFormattedDID(did: did)
         }
 
-        let method = self.methods.first { $0.key == String(splitdDID[1])}
-
-        guard let method = method else {
-            throw ATIdentityToolsError.unsupportedDIDMethod(didMethod: String(splitdDID[1]))
+        let methodName = String(components[1])
+        switch methodName {
+            case "plc":
+                try DIDPLCIdentifier.validate(did: did)
+            case "web":
+                try DIDWebIdentifier.validate(did: did)
+            default:
+                throw ATIdentityToolsError.unsupportedDIDMethod(didMethod: methodName)
         }
 
-        return try await method.value.resolveRawDIDDocument(did: did)
+        guard let method = methods[methodName] else {
+            throw ATIdentityToolsError.unsupportedDIDMethod(didMethod: methodName)
+        }
+
+        return try await method.resolveRawDIDDocument(did: did)
     }
 }
