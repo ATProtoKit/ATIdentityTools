@@ -38,6 +38,11 @@ public enum DIDWebTestDIDs {
         return [
             "did:web:example.com": "https://example.com/",
             "did:web:sub.example.com": "https://sub.example.com/",
+            "did:web:example.com%3A8080": "https://example.com:8080/",
+            "did:web:example.com:path:to:resource": "https://example.com/path/to/resource",
+            "did:web:example.com%3A8080:path:to:resource": "https://example.com:8080/path/to/resource",
+            "did:web:xn--b48h.com%3A8080:path:to:resource":
+                "https://xn--b48h.com:8080/path/to/resource",
             "did:web:localhost%3A8080": "http://localhost:8080/"
         ]
     }
@@ -49,8 +54,6 @@ public enum DIDWebTestDIDs {
             ("did:web::example.com", "Method segment cannot start or end with a colon."),
             ("did:web:example.com:", "Method segment cannot start or end with a colon."),
             ("did:web:exam%3Aple.com%3A8080", "Invalid URL: exam%3Aple.com%3A8080"),
-            ("did:web:example.com%3A8080", "URLs with a port number must include \"localhost\" as the hostname."),
-            ("did:web:example.com:path:to:resource", "Method segment cannot start or end with a colon."),
             ("", "DID is empty."),
             ("random-string", "DID requires 'did' prefix."),
             ("did web", "Missing colon after the 'did' prefix."),
