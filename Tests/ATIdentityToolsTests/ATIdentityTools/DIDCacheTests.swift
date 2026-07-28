@@ -7,7 +7,7 @@
 
 import Foundation
 import Testing
-import ATCommonWeb
+import DIDCore
 @testable import ATIdentityTools
 
 @Suite(.serialized)
@@ -20,9 +20,9 @@ public struct `DID Cache` {
 
         let resolved = try await resolver.resolve(did: fixture.did)
         let cache = try #require(resolver.didCache as? MemoryCache)
-        let cached = try await cache.checkCache(from: fixture.did)
+        let cached = try await cache.entry(for: fixture.did)
 
-        #expect(resolved.id == fixture.did)
+        #expect(resolved.id.description == fixture.did)
         #expect(cached?.did == fixture.did)
         #expect(cached?.didDocument.id == resolved.id)
     }
@@ -35,74 +35,76 @@ public struct `DID Cache` {
         _ = try await resolver.resolve(did: fixture.did)
 
         var cache = try #require(resolver.didCache as? MemoryCache)
-        try await cache.clearAll()
+        try await cache.removeAll()
         resolver.didCache = cache
 
         _ = try await resolver.resolve(did: fixture.did)
 
         let repopulatedCache = try #require(resolver.didCache as? MemoryCache)
-        let cached = try await repopulatedCache.checkCache(from: fixture.did)
+        let cached = try await repopulatedCache.entry(for: fixture.did)
 
         #expect(cached?.did == fixture.did)
-        #expect(cached?.didDocument.id == fixture.did)
+        #expect(cached?.didDocument.id.description == fixture.did)
     }
 
     @Test
     public func `Accurately reports stale DIDs & refreshes the cache`() async throws {
-        let fixture = try await makeDIDCacheFixture(didCache: MemoryCache(staleTTL: 1))
+        let fixture = try await makeDIDCacheFixture(didCache: MemoryCache(staleTTL: 0.001))
         var resolver = fixture.resolver
 
         let document = try await resolver.resolve(did: fixture.did)
 
         var cache = try #require(resolver.didCache as? MemoryCache)
-        let staleDocument = DIDDocument(
-            id: "did:example:alice",
+        let staleDocument = try DIDDocument(
+            id: DID("did:example:alice"),
             alsoKnownAs: document.alsoKnownAs,
-            verificationMethod: document.verificationMethod,
-            service: document.service
+            service: document.service,
+            verificationMethod: document.verificationMethod
         )
-        try await cache.cacheDID(fixture.did, didDocument: staleDocument, previousCache: nil)
+        try await cache.store(staleDocument, for: fixture.did)
         resolver.didCache = cache
 
         try await Task.sleep(nanoseconds: 5_000_000)
 
         let staleCache = try #require(resolver.didCache as? MemoryCache)
-        let cached = try await staleCache.checkCache(from: fixture.did)
+        let cached = try await staleCache.entry(for: fixture.did)
         #expect(cached?.isStale == true)
-        #expect(cached?.didDocument.id == "did:example:alice")
+        #expect(cached?.didDocument.id.description == "did:example:alice")
 
-        let staleGet = try await resolver.resolve(did: fixture.did)
-        #expect(staleGet.id == "did:example:alice")
+        let refreshedGet = try await resolver.resolve(did: fixture.did)
+        #expect(refreshedGet.id.description == fixture.did)
 
         let refreshedCache = try #require(resolver.didCache as? MemoryCache)
-        let updatedCache = try await refreshedCache.checkCache(from: fixture.did)
-        #expect(updatedCache?.didDocument.id == fixture.did)
+        let updatedCache = try await refreshedCache.entry(for: fixture.did)
+        #expect(updatedCache?.didDocument.id.description == fixture.did)
 
         let updatedGet = try await resolver.resolve(did: fixture.did)
-        #expect(updatedGet.id == fixture.did)
+        #expect(updatedGet.id.description == fixture.did)
     }
 
     @Test
     public func `Does not return expired DIDs & refreshes the cache`() async throws {
-        let fixture = try await makeDIDCacheFixture(didCache: MemoryCache(staleTTL: 0, maxTTL: 1))
+        let fixture = try await makeDIDCacheFixture(
+            didCache: MemoryCache(staleTTL: 0, maxTTL: 0.001)
+        )
         var resolver = fixture.resolver
 
         let document = try await resolver.resolve(did: fixture.did)
 
         var cache = try #require(resolver.didCache as? MemoryCache)
-        let expiredDocument = DIDDocument(
-            id: "did:example:alice",
+        let expiredDocument = try DIDDocument(
+            id: DID("did:example:alice"),
             alsoKnownAs: document.alsoKnownAs,
-            verificationMethod: document.verificationMethod,
-            service: document.service
+            service: document.service,
+            verificationMethod: document.verificationMethod
         )
-        try await cache.cacheDID(fixture.did, didDocument: expiredDocument, previousCache: nil)
+        try await cache.store(expiredDocument, for: fixture.did)
         resolver.didCache = cache
 
         try await Task.sleep(nanoseconds: 5_000_000)
 
         let refreshed = try await resolver.resolve(did: fixture.did)
-        #expect(refreshed.id == fixture.did)
+        #expect(refreshed.id.description == fixture.did)
     }
 
 }
