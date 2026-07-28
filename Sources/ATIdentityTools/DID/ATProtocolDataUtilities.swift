@@ -6,26 +6,38 @@
 //
 
 import Foundation
-import ATCommonWeb
 import ATCryptography
+import DIDCore
 
 /// A utility namespace for parsing and extracting AT Protocol-related data from a `DIDDocument`.
 public enum ATProtocolDataUtilities {
 
-    /// Retireves the `did:key` from the DID Document.
+    /// Retrieves the `did:key` from the DID document.
     ///
     /// - Parameter didDocument: The DID Document.
     /// - Returns: The `did:key`.
-    public static func getDIDKey(didDocument: DIDDocument) throws -> String? {
-        let signingKey = didDocument.getSigningKey()
-
-        guard let signingKey = signingKey else { return nil }
-        return try Self.getDIDKeyFromMultibase(signingKey: signingKey)
+    ///
+    /// - Throws: `ATProtoDocumentError.signingKeyNotFound` when no AT Protocol signing method exists,
+    /// or a key parsing error when the verification material is malformed.
+    public static func getDIDKey(didDocument: DIDDocument) throws -> String {
+        guard let signingKey = didDocument.atProtocolVerificationMethod,
+              let multibasePublicKey = signingKey.multibasePublicKey else {
+            throw ATProtoDocumentError.signingKeyNotFound
+        }
+        return try Self.getDIDKeyFromMultibase(
+            signingKey: (
+                type: signingKey.type,
+                multibasePublicKey: multibasePublicKey
+            )
+        )
     }
 
     /// Retrieves the `did:key` from the multibase public key.
     ///
-    ///- Parameter signingKey: A tuple, which contains the type and the multibase public key.
+    /// - Parameter signingKey: A tuple containing the type and multibase public key.
+    /// - Returns: The corresponding `did:key`.
+    ///
+    /// - Throws: A multibase, key parsing, or unsupported key type error.
     public static func getDIDKeyFromMultibase(signingKey: (type: String, multibasePublicKey: String)) throws -> String {
         let keyBytes = try Multibase.multibaseToBytes(multibase: signingKey.multibasePublicKey)
 
@@ -45,18 +57,22 @@ public enum ATProtocolDataUtilities {
     /// Parses a `DIDDocument` to produce a complete `ATProtoData` object.
     ///
     /// - Parameter didDocument: The DID document containing AT Protocol metadata.
-    /// - Returns: A fully populated `ATProtoData` if all fields are present; or, `nil` if not.
-    public static func parseToATProtoDocument(didDocument: ATCommonWeb.DIDDocument) -> ATProtoData? {
-        let did = didDocument.id
-        let signingKey = try? Self.getDIDKey(didDocument: didDocument)
-        let handle = didDocument.getHandle()
-        let pds = didDocument.getPDSEndpoint()?.absoluteString
+    /// - Returns: A fully populated `ATProtoData` value.
+    ///
+    /// - Throws: A DID document validation or signing-key parsing error.
+    public static func parseToATProtoDocument(didDocument: DIDDocument) throws -> ATProtoData {
+        try didDocument.validateATProtocolCompliance()
 
-        guard let signingKey = signingKey, let handle = handle, let pds = pds else {
-            return nil
+        let did = didDocument.id.description
+        let signingKey = try Self.getDIDKey(didDocument: didDocument)
+
+        guard let handle = didDocument.atProtocolHandle else {
+            throw DIDDocumentValidatorError.missingOrInvalidHandle
+        }
+        guard let pds = didDocument.atProtocolPDSService?.serviceEndpoint.url?.absoluteString else {
+            throw DIDDocumentValidatorError.missingPDS
         }
 
-        let atProtoData = ATProtoData(did: did, signingKey: signingKey, handle: handle, pds: pds)
-        return atProtoData
+        return ATProtoData(did: did, signingKey: signingKey, handle: handle, pds: pds)
     }
 }

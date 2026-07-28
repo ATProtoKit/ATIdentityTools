@@ -6,11 +6,11 @@
 //
 
 import Foundation
-import ATCommonWeb
 import ATCryptography
+import DIDCore
 
 /// A protocol used for resolving DID Documents.
-public protocol DIDDocumentResolverProtocol {
+public protocol DIDDocumentResolverProtocol: Sendable {
 
     /// A cache related to decentralized identifiers (DIDs).
     var didCache: DIDCache? { get set }
@@ -23,74 +23,18 @@ public protocol DIDDocumentResolverProtocol {
     /// - Throws: An error if the resolution fails.
     func resolveRawDIDDocument(did: String) async throws -> String
 
-    /// Validates the DID Document.
-    ///
-    /// - Parameters:
-    ///   - didDocumentJSON: The DID Document in JSON form.
-    ///   - did: The decentralized identifier (DID) attached to the DID Document.
-    /// - Returns: A `DIDDocument` object, containing the information contained from the JSON object.
-    ///
-    /// - Throws: An error if the DID Document is somehow invalid.
-    func validateDIDDocument(_ didDocumentJSON: String, did: String) async throws -> DIDDocument
-
-    /// Resolve the DID Document without the need for caching.
-    ///
-    /// - Parameter did: The decentralized identifier (DID) attached to the DID Document.
-    /// - Returns: A `DIDDocument` object, containing the valid DID Document details.
-    ///
-    /// - Throws: An error if the resolution fails.
-    func resolveWithoutCaching(did: String) async throws -> DIDDocument
-
-    /// Refreshes the cache.
-    ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID) related to the cached result.
-    ///   - previousCache: The currently used cached result. Optional.
-    mutating func refreshCache(did: String, previousCache: CacheResult?) async throws
-
-    /// Resolves a DID Document.
-    ///
-    /// This is different from ``DIDDocumentResolverProtocol/resolveRawDIDDocument(did:)``, where it grabs
-    /// the DID Document as a raw JSON object.
-    ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID) attached to the DID Document.
-    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
-    /// - Returns: A `DIDDocument` object, containing the valid DID Document from the given
-    /// decentralized identifier (DID).
-    mutating func resolve(did: String, willForceRefresh: Bool) async throws -> DIDDocument
-
-    /// Resolves the AT Protocol–specific metadata from a DID Document.
-    ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID) to resolve.
-    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
-    /// - Returns: An `ATProtoData` object, containing extracted metadata specific to the AT Protocol.
-    ///
-    /// - Throws: An error if the resolution or parsing fails.
-    mutating func resolveATProtocolData(for did: String, willForceRefresh: Bool) async throws -> ATProtoData
-
-    /// Resolves the `did:key` signing key.
-    ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID) attached to the signing key.
-    ///   - willForceRefresh: Determines whether to force refresh the resolution.
-    /// - Returns: The signing key.
-    mutating func resolveSigningKey(for did: String, willForceRefresh: Bool) async throws -> String
-
-    /// Determines whether the signature provided is valid.
-    ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID) attached to the signature.
-    ///   - data: The original message that was signed.
-    ///   - signature: The signature to verify.
-    ///   - willForceRefresh: Determines whether the method should bypass cached values and refresh.
-    /// - Returns: `true` if the signature is valid, or `false` if it isn't.
-    mutating func isSignatureValid(for did: String, data: Data, signature: Data, willForceRefresh: Bool) async throws -> Bool
 }
 
 extension DIDDocumentResolverProtocol {
 
+    /// Decodes and validates a raw DID document.
+    ///
+    /// - Parameters:
+    ///   - didDocumentJSON: The raw DID document JSON.
+    ///   - did: The decentralized identifier (DID) requested from the resolver.
+    /// - Returns: The decoded, identifier-matched, W3C-compliant DID document.
+    ///
+    /// - Throws: A decoding, identifier mismatch, or DID document validation error.
     public func validateDIDDocument(_ didDocumentJSON: String, did: String) async throws -> DIDDocument {
         guard let jsonData = didDocumentJSON.data(using: .utf8) else {
             throw ATIdentityToolsError.invalidJSON
@@ -99,81 +43,139 @@ extension DIDDocumentResolverProtocol {
         let decoder = JSONDecoder()
         let didDocument = try decoder.decode(DIDDocument.self, from: jsonData)
 
-        guard didDocument.id == did else {
-            throw ATIdentityToolsError.didDocumentIDMismatch(expected: did, actual: didDocument.id)
+        guard didDocument.id.description == did else {
+            throw ATIdentityToolsError.didDocumentIDMismatch(
+                expected: did,
+                actual: didDocument.id.description
+            )
         }
 
+        try didDocument.validateW3CCompliance()
         return didDocument
     }
 
+    /// Resolves and validates a DID document without reading or writing a cache.
+    ///
+    /// - Parameter did: The decentralized identifier (DID) to resolve.
+    /// - Returns: The decoded and validated DID document.
+    ///
+    /// - Throws: A resolution, decoding, or validation error.
     public func resolveWithoutCaching(did: String) async throws -> DIDDocument {
         let rawJSON = try await self.resolveRawDIDDocument(did: did)
         return try await self.validateDIDDocument(rawJSON, did: did)
     }
 
-    public mutating func refreshCache(did: String, previousCache: CacheResult? = nil) async throws {
-        var localCache = self.didCache
-        try await localCache?.refreshCache(from: did, didDocument: { [self] in
-            try await self.resolveWithoutCaching(did: did)
-        }, previousCache: previousCache)
-        self.didCache = localCache
+    /// Resolves a DID document from the network and replaces its cached entry.
+    ///
+    /// - Parameter did: The decentralized identifier (DID) to refresh.
+    /// - Returns: The refreshed DID document.
+    ///
+    /// - Throws: A resolution, decoding, validation, or cache error.
+    public mutating func refreshCache(did: String) async throws -> DIDDocument {
+        let document = try await resolveWithoutCaching(did: did)
+        if var cache = didCache {
+            try await cache.store(document, for: did)
+            didCache = cache
+        }
+        return document
     }
 
-    public mutating func resolve(did: String, willForceRefresh: Bool = false) async throws -> DIDDocument {
-        var fromCache: CacheResult? = nil
-
-        if self.didCache != nil && !willForceRefresh {
-            fromCache = try await self.didCache?.checkCache(from: did)
-
-            if let fromCache = fromCache, !fromCache.isExpired {
-                if fromCache.isStale {
-                    try await self.refreshCache(did: did, previousCache: fromCache)
-                }
-
-                return fromCache.didDocument
+    /// Resolves a DID document, using a cached value when permitted.
+    ///
+    /// A stale entry is refreshed before this method returns, so callers receive the new document rather
+    /// than waiting for a refresh and then receiving the old value.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID) to resolve.
+    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    /// - Returns: The resolved and validated DID document.
+    ///
+    /// - Throws: A resolution, decoding, validation, or cache error.
+    public mutating func resolve(did: String, forceRefresh: Bool = false) async throws -> DIDDocument {
+        if !forceRefresh, let cache = didCache, let result = try await cache.entry(for: did) {
+            switch result.freshness {
+                case .fresh:
+                    return result.didDocument
+                case .stale:
+                    return try await refreshCache(did: did)
+                case .expired:
+                    break
             }
         }
 
         do {
-            let didDocument = try await self.resolveWithoutCaching(did: did)
-
-            try await self.didCache?.cacheDID(did, didDocument: didDocument, previousCache: fromCache)
-            return didDocument
+            return try await refreshCache(did: did)
+        } catch let error as ATIdentityToolsError {
+            if case .didNotFound = error, var cache = didCache {
+                try await cache.removeValue(for: did)
+                didCache = cache
+            }
+            throw error
         } catch {
-            try await self.didCache?.clearEntry(did: did)
             throw error
         }
-
     }
 
-    public mutating func resolveATProtocolData(for did: String, willForceRefresh: Bool = false) async throws -> ATProtoData {
-        let didDocument = try await resolve(did: did, willForceRefresh: willForceRefresh)
+    /// Resolves the AT Protocol metadata from a DID document.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID) to resolve.
+    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    /// - Returns: The complete AT Protocol identity data.
+    ///
+    /// - Throws: A resolution, validation, or parsing error.
+    public mutating func resolveATProtocolData(
+        for did: String,
+        forceRefresh: Bool = false
+    ) async throws -> ATProtoData {
+        let didDocument = try await resolve(did: did, forceRefresh: forceRefresh)
 
-        let atProtoData = ATProtocolDataUtilities.parseToATProtoDocument(didDocument: didDocument)
-
-        guard let atProtoData = atProtoData else {
-            throw ATIdentityToolsError.poorlyFormattedDIDDocument(did: did)
-        }
-        return atProtoData
+        return try ATProtocolDataUtilities.parseToATProtoDocument(didDocument: didDocument)
     }
 
-    public mutating func resolveSigningKey(for did: String, willForceRefresh: Bool = false) async throws -> String {
-        if did.starts(with: "did:key") {
+    /// Resolves the `did:key` signing key for a DID.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID).
+    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    /// - Returns: The signing key.
+    ///
+    /// - Throws: A resolution or signing-key parsing error.
+    public mutating func resolveSigningKey(
+        for did: String,
+        forceRefresh: Bool = false
+    ) async throws -> String {
+        if did.starts(with: "did:key:") {
             return did
         } else {
-            let didDocument = try await self.resolve(did: did, willForceRefresh: willForceRefresh)
-            let atProtoData = ATProtocolDataUtilities.parseToATProtoDocument(didDocument: didDocument)
-
-            guard let atProtoData = atProtoData else {
-                throw ATProtoDocumentError.signingKeyNotFound
-            }
-
-            return atProtoData.signingKey
+            let didDocument = try await resolve(did: did, forceRefresh: forceRefresh)
+            return try ATProtocolDataUtilities.getDIDKey(
+                didDocument: didDocument
+            )
         }
     }
 
-    public mutating func isSignatureValid(for did: String, data: Data, signature: Data, willForceRefresh: Bool = false) async throws -> Bool {
-        let signingKey = try await self.resolveSigningKey(for: did, willForceRefresh: willForceRefresh)
-        return try await SignatureVerifier.verifySignature(didKey: signingKey, data: [UInt8](data), signature: [UInt8](signature))
+    /// Determines whether a signature is valid for a DID.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID).
+    ///   - data: The original signed data.
+    ///   - signature: The signature to verify.
+    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    /// - Returns: `true` when the signature is valid.
+    ///
+    /// - Throws: A resolution, parsing, or cryptographic verification error.
+    public mutating func isSignatureValid(
+        for did: String,
+        data: Data,
+        signature: Data,
+        forceRefresh: Bool = false
+    ) async throws -> Bool {
+        let signingKey = try await resolveSigningKey(for: did, forceRefresh: forceRefresh)
+        return try await SignatureVerifier.verifySignature(
+            didKey: signingKey,
+            data: [UInt8](data),
+            signature: [UInt8](signature)
+        )
     }
 }

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import ATCommonWeb
+import DIDCore
 
 /// A list of options as a result of resolving a handle.
 public struct HandleResolverOptions: Sendable {
@@ -31,13 +31,13 @@ public struct HandleResolverOptions: Sendable {
 /// A list of options as a result of resolving a decentralized identifier (DID).
 public struct DIDResolverOptions: Sendable {
 
-    /// The amount of seconds before the request times out. Optional.
+    /// The number of seconds before the request times out. Optional.
     public let timeout: Int?
 
-    /// The URL of the `did:plc`. Optional.
+    /// The `did:plc` directory URL. Optional.
     public let plcURL: URL?
 
-    /// A model that caches decentralized identifiers (DIDs).
+    /// A cache for DID documents. Optional.
     public let didCache: DIDCache?
 
     /// Create an instance `DIDResolverOptions` with decentralized identifier (DID) resolver options.
@@ -79,7 +79,7 @@ public struct VerifiedIdentity: Sendable, Equatable {
 }
 
 /// A container of an AT Protocol identity.
-public struct ATProtoData {
+public struct ATProtoData: Sendable, Equatable {
 
     /// The decentralized identifier (DID) of the identity.
     public let did: String
@@ -87,60 +87,106 @@ public struct ATProtoData {
     /// The identity's signing key.
     public let signingKey: String
 
-    /// The identiy's handle.
+    /// The identity's handle.
     public let handle: String
 
     /// The identity's Personal Data Server (PDS).
     public let pds: String
+
+    /// Creates an instance of `ATProtoData`.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID).
+    ///   - signingKey: The identity's signing key.
+    ///   - handle: The identity's handle.
+    ///   - pds: The identity's Personal Data Server (PDS).
+    public init(did: String, signingKey: String, handle: String, pds: String) {
+        self.did = did
+        self.signingKey = signingKey
+        self.handle = handle
+        self.pds = pds
+    }
 }
 
-/// A structure that contains the result of a DID cache.
-public struct CacheResult {
+/// Describes the freshness of a cached DID document.
+public enum CacheFreshness: Sendable, Equatable {
+
+    /// The document is within its freshness lifetime.
+    case fresh
+
+    /// The document must be refreshed before it is returned by the resolver.
+    case stale
+
+    /// The document must not be returned and must be resolved again.
+    case expired
+}
+
+/// A cached DID document and its freshness metadata.
+public struct CacheResult: Sendable, Equatable {
 
     /// The decentralized identifier (DID) of the identity.
     public let did: String
 
-    /// THe DID document attached to the identity.
+    /// The DID document attached to the identity.
     public let didDocument: DIDDocument
 
-    /// The date and time the cache as been updated.
+    /// The date and time when the cache entry was updated.
     public let updatedAt: Date
 
-    /// Determines if the cache is stale.
-    public let isStale: Bool
+    /// The freshness state of the cached document.
+    public let freshness: CacheFreshness
+
+    /// Determines whether the cache is stale.
+    public var isStale: Bool {
+        return freshness == .stale
+    }
 
     /// Determines whether the cache has expired.
-    public let isExpired: Bool
+    public var isExpired: Bool {
+        return freshness == .expired
+    }
+
+    /// Creates an instance of `CacheResult`.
+    ///
+    /// - Parameters:
+    ///   - did: The decentralized identifier (DID).
+    ///   - didDocument: The cached DID document.
+    ///   - updatedAt: The date and time when the entry was stored.
+    ///   - freshness: The freshness state of the entry.
+    public init(
+        did: String,
+        didDocument: DIDDocument,
+        updatedAt: Date,
+        freshness: CacheFreshness
+    ) {
+        self.did = did
+        self.didDocument = didDocument
+        self.updatedAt = updatedAt
+        self.freshness = freshness
+    }
 }
 
 /// A protocol used to manage caches for decentralized identifiers (DIDs).
 public protocol DIDCache: Sendable {
 
-    /// Caches the given DID document, optionally using a previous cache result.
+    /// Stores a DID document.
     ///
     /// - Parameters:
-    ///   - did: The decentralized identifier (DID).
     ///   - didDocument: The DID document.
-    ///   - previousCache: The previous instance of `CacheResult`, containing the previous cache. Optional.
-    mutating func cacheDID(_ did: String, didDocument: DIDDocument, previousCache: CacheResult?) async throws
+    ///   - did: The decentralized identifier (DID) used as the cache key.
+    mutating func store(_ didDocument: DIDDocument, for did: String) async throws
 
-    /// Checks if the decentralized identifier (DID) is in the cache.
+    /// Retrieves the cached entry for a Decentralized Identifier (DID).
     ///
     /// - Parameter did: The decentralized identifier (DID).
-    /// - Returns: An instance of `CacheResult`, containing
-    func checkCache(from did: String) async throws -> CacheResult?
+    /// - Returns: The cached entry, or `nil` if no entry exists.
+    func entry(for did: String) async throws -> CacheResult?
 
-    /// Refreshes a cache from a given decentralized identifier (DID).
+    /// Removes the cached entry for a Decentralized Identifier (DID).
     ///
-    /// - Parameters:
-    ///   - did: The decentralized identifier (DID).
-    ///   - didDocument: An asyncronous closure with respect to the DID Document. Returns an instance
-    ///   of `DIDDocument`.
-    ///   - previousCache: The previous instance of `CacheResult`, containing the previous cache. Optional.
-    mutating func refreshCache(from did: String, didDocument: @escaping () async throws -> DIDDocument?, previousCache: CacheResult?) async throws
+    /// - Parameter did: The decentralized identifier (DID) whose entry should be removed.
+    mutating func removeValue(for did: String) async throws
 
-    /// Clears the cache entry for the given decentralized identifier (DID).
-    ///
-    /// - Parameter did: The decentralized identifier (DID) to clear.
-    mutating func clearEntry(did: String) async throws
+    /// Removes every cached DID document.
+    mutating func removeAll() async throws
 }
