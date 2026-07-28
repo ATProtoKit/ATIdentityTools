@@ -6,10 +6,10 @@
 //
 
 import Foundation
-import ATCommonWeb
+import DIDCore
 
 /// Resolves and verifies both directions of an AT Protocol identity relationship.
-public struct IdentityResolver {
+public struct IdentityResolver: Sendable {
 
     /// The handle resolver used for forward resolution.
     private let handleResolver: HandleResolver
@@ -44,7 +44,7 @@ public struct IdentityResolver {
     ///
     /// - Parameters:
     ///   - handle: The user-entered handle.
-    ///   - willForceRefresh: Whether to bypass the DID document cache. Defaults to `false`.
+    ///   - forceRefresh: Whether to bypass the DID document cache. Defaults to `false`.
     /// - Returns: The normalized handle, Decentralized Identifier (DID), and validated
     /// Personal Data Server (PDS) URL.
     ///
@@ -52,7 +52,7 @@ public struct IdentityResolver {
     /// `VerifiedIdentityError` validation error.
     public mutating func resolveVerifiedIdentity(
         handle: String,
-        willForceRefresh: Bool = false
+        forceRefresh: Bool = false
     ) async throws -> VerifiedIdentity {
         let normalizedHandle = try HandleResolver.normalize(handle: handle)
         guard let did = try await handleResolver.resolve(handle: normalizedHandle) else {
@@ -61,13 +61,13 @@ public struct IdentityResolver {
 
         let didDocument = try await didResolver.resolve(
             did: did,
-            willForceRefresh: willForceRefresh
+            forceRefresh: forceRefresh
         )
 
-        guard didDocument.id == did else {
+        guard didDocument.id.description == did else {
             throw ATIdentityToolsError.didDocumentIDMismatch(
                 expected: did,
-                actual: didDocument.id
+                actual: didDocument.id.description
             )
         }
 
@@ -96,7 +96,9 @@ public struct IdentityResolver {
         did: String
     ) throws {
         let expectedClaim = "at://\(normalizedHandle)"
-        guard didDocument.alsoKnownAs?.contains(expectedClaim) == true else {
+        guard didDocument.alsoKnownAs?.contains(where: { claim in
+            return claim.absoluteString == expectedClaim
+        }) == true else {
             throw VerifiedIdentityError.handleClaimMismatch(
                 handle: normalizedHandle,
                 did: did
@@ -115,20 +117,20 @@ public struct IdentityResolver {
         in didDocument: DIDDocument,
         did: String
     ) throws {
-        let validMethod = didDocument.verificationMethod?.first { method in
-            let hasValidID = method.id == "#atproto" || method.id == "\(did)#atproto"
-            let hasValidType = method.type == "Multikey" ||
-                method.type == "EcdsaSecp256r1VerificationKey2019" ||
-                method.type == "EcdsaSecp256k1VerificationKey2019"
-            return hasValidID &&
-                hasValidType &&
-                method.controller == did &&
-                method.multibasePublicKey.hasPrefix("z")
+        guard didDocument.atProtocolVerificationMethod != nil else {
+            throw VerifiedIdentityError.invalidSigningKey(
+                did: did,
+                reason: "The AT Protocol verification method is missing or invalid."
+            )
         }
 
-        guard validMethod != nil,
-              (try? ATProtocolDataUtilities.getDIDKey(didDocument: didDocument)) != nil else {
-            throw VerifiedIdentityError.invalidSigningKey(did: did)
+        do {
+            _ = try ATProtocolDataUtilities.getDIDKey(didDocument: didDocument)
+        } catch {
+            throw VerifiedIdentityError.invalidSigningKey(
+                did: did,
+                reason: error.localizedDescription
+            )
         }
     }
 
@@ -144,26 +146,21 @@ public struct IdentityResolver {
         in didDocument: DIDDocument,
         did: String
     ) throws -> URL {
-        guard let service = didDocument.service?.first(where: {
-            ($0.id == "#atproto_pds" || $0.id == "\(did)#atproto_pds") &&
-                $0.type == "AtprotoPersonalDataServer"
-        }) else {
+        guard didDocument.atProtocolPDSService != nil else {
             throw VerifiedIdentityError.invalidPDSService(did: did)
         }
 
-        guard let components = URLComponents(string: service.serviceEndpoint),
-              components.scheme?.lowercased() == "https",
-              let host = components.host,
-              !host.isEmpty,
-              components.user == nil,
-              components.password == nil,
-              components.query == nil,
-              components.fragment == nil,
-              components.path.isEmpty || components.path == "/",
-              let url = components.url else {
-            throw VerifiedIdentityError.invalidPDSURL(url: service.serviceEndpoint)
+        do {
+            return try didDocument.validatedATProtocolPDSURL()
+        } catch {
+            let value = didDocument.atProtocolPDSService?
+                .serviceEndpoint
+                .url?
+                .absoluteString ?? "unknown"
+            throw VerifiedIdentityError.invalidPDSURL(
+                url: value,
+                reason: error.localizedDescription
+            )
         }
-
-        return url
     }
 }
