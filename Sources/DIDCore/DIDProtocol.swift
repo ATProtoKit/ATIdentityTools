@@ -12,13 +12,12 @@ public protocol DIDProtocol: Codable, Sendable, Equatable, CustomStringConvertib
 
     /// The method name component of the decentralized identifier (DID).
     ///
-    /// Currently, the AT Protocol "blesses" `plc` and `web`.
     var method: DIDMethod { get }
 
     /// The method-specific identifier component.
     var identifier: String { get }
 
-    /// The prefix of of the decentralized identifier (DID).
+    /// The prefix of the decentralized identifier (DID).
     ///
     /// - Note: Only use `did` as the prefix.
     static var prefix: String { get }
@@ -34,6 +33,7 @@ public protocol DIDProtocol: Codable, Sendable, Equatable, CustomStringConvertib
 
 extension DIDProtocol {
 
+    /// The complete decentralized identifier (DID) string.
     public var description: String {
         "\(Self.prefix):\(method):\(identifier)"
     }
@@ -54,8 +54,8 @@ extension DIDProtocol {
             throw DIDValidatorError.encodingFailed
         }
 
-        // Check if the data size is less than 2 KB.
-        guard data.count < 2_048 else {
+        // Check if the data size does not exceed 2 KB.
+        guard data.count <= 2_048 else {
             throw DIDValidatorError.exceedsMaximumSize
         }
 
@@ -80,7 +80,7 @@ extension DIDProtocol {
 
         let methodName = String(methodComponent)
         guard DIDMethod(rawValue: methodName) != nil else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodName)
+            throw DIDValidatorError.invalidMethodName(methodName: methodName)
         }
 
         guard components.count == 3, !components[2].isEmpty else {
@@ -97,19 +97,26 @@ extension DIDProtocol {
     /// - Throws: `DIDValidatorError` if there are disallowed characters, the percentage encoding is
     /// incorrect, or there's a trailing colon in the end.
     public static func validate(didIdentifier: String) throws {
-        let allowedCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
+        let allowedCharacters = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-:"
+        )
+        let scalars = Array(didIdentifier.unicodeScalars)
+        var index = 0
 
-        for (index, character) in didIdentifier.unicodeScalars.enumerated() {
+        while index < scalars.count {
+            let character = scalars[index]
             if character == "%" {
-                // Ensure it is followed by two valid hex digits
-                let start = didIdentifier.index(didIdentifier.startIndex, offsetBy: index)
-                let percentEncodingRange = didIdentifier[start...].prefix(3)
-                if percentEncodingRange.count != 3 || percentEncodingRange.dropFirst().range(of: #"^[0-9A-Fa-f]{2}$"#, options: .regularExpression) == nil {
+                guard index + 2 < scalars.count,
+                      Self.isHexadecimalDigit(scalars[index + 1]),
+                      Self.isHexadecimalDigit(scalars[index + 2]) else {
                     throw DIDValidatorError.invalidPercentEncoding(position: index)
                 }
+                index += 3
+                continue
             } else if !allowedCharacters.contains(character) {
                 throw DIDValidatorError.disallowedCharacter(position: index, character: Character(character))
             }
+            index += 1
         }
 
         if didIdentifier.hasSuffix(":") {
@@ -117,17 +124,22 @@ extension DIDProtocol {
         }
     }
 
-    /// Determines whether the decentralized identifier (DID) is an AT Protocol-compatible string.
+    /// Determines whether the decentralized identifier (DID) is valid for the conforming type.
     ///
     /// - Parameter did: The decentralized identifier (DID) as a string.
-    /// - Returns: `true` if it's an AT Protocol-compatible string, or `false` if it's invalid (or an
-    /// incompatible DID).
-    public static func isATProtoDID(_ did: String) -> Bool {
-        do {
-            try Self.validate(didIdentifier: did)
-            return true
-        } catch {
-            return false
-        }
+    /// - Returns: `true` when the DID is valid for the conforming type.
+    public static func isValid(_ did: String) -> Bool {
+        return (try? Self.validate(did: did)) != nil
+    }
+
+    /// Determines whether a Unicode scalar is an ASCII hexadecimal digit.
+    ///
+    /// - Parameter scalar: The scalar to inspect.
+    /// - Returns: `true` when the scalar is an ASCII hexadecimal digit.
+    private static func isHexadecimalDigit(_ scalar: UnicodeScalar) -> Bool {
+        let value = scalar.value
+        return (48...57).contains(value) ||
+            (65...70).contains(value) ||
+            (97...102).contains(value)
     }
 }

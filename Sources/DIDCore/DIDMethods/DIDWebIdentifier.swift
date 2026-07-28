@@ -18,7 +18,7 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// The method-specific identifier component.
     public var identifier: String
 
-    /// The prefix of of the decentralized identifier (DID).
+    /// The prefix of the decentralized identifier (DID).
     ///
     /// This can only be `did`.
     public static let prefix: String = "did"
@@ -36,10 +36,33 @@ public struct DIDWebIdentifier: DIDProtocol {
 
         let methodString = String(components[1])
         guard self.method.rawValue == methodString else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+            throw DIDValidatorError.unexpectedMethod(
+                expected: self.method.rawValue,
+                actual: methodString
+            )
         }
 
         self.identifier = String(components[2])
+    }
+
+    /// Decodes a `did:web` identifier from its string representation.
+    ///
+    /// - Parameter decoder: The decoder that contains the DID string.
+    ///
+    /// - Throws: A decoding or `did:web` validation error.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try DIDWebIdentifier(container.decode(String.self))
+    }
+
+    /// Encodes the `did:web` identifier as its string representation.
+    ///
+    /// - Parameter encoder: The encoder that receives the DID string.
+    ///
+    /// - Throws: An encoding error from the supplied encoder.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(description)
     }
 
     /// Validates the `did:web` decentralized identifier (DID).
@@ -80,10 +103,6 @@ public struct DIDWebIdentifier: DIDProtocol {
             throw DIDValidatorError.methodSegmentStartsOrEndsWithColon
         }
 
-        guard !identifier.contains(":") else {
-            throw DIDValidatorError.methodSegmentStartsOrEndsWithColon
-        }
-
         let methodComponent = components[1]
         guard !methodComponent.isEmpty else {
             throw DIDValidatorError.emptyMethodName
@@ -91,7 +110,10 @@ public struct DIDWebIdentifier: DIDProtocol {
 
         let methodString = String(methodComponent)
         guard DIDMethod.web.rawValue == methodString else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+            throw DIDValidatorError.unexpectedMethod(
+                expected: DIDMethod.web.rawValue,
+                actual: methodString
+            )
         }
 
         guard did.count <= DID.maxCount else {
@@ -102,8 +124,8 @@ public struct DIDWebIdentifier: DIDProtocol {
             throw DIDValidatorError.encodingFailed
         }
 
-        // Check if the data size is less than 2 KB.
-        guard data.count < 2_048 else {
+        // Check if the data size does not exceed 2 KB.
+        guard data.count <= 2_048 else {
             throw DIDValidatorError.exceedsMaximumSize
         }
 
@@ -120,14 +142,23 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// - Throws: `DIDValidatorError` if the identifier cannot be represented as a valid URL or uses a
     /// non-localhost port number.
     public static func convertDIDWebToURL(identifier: String) throws -> URL {
-        let decodedIdentifier = identifier
+        let identifierParts = identifier.split(
+            separator: ":",
+            omittingEmptySubsequences: false
+        )
+        guard let encodedHost = identifierParts.first, !encodedHost.isEmpty else {
+            throw DIDValidatorError.invalidURL(url: identifier)
+        }
+        let decodedHost = String(encodedHost)
             .replacingOccurrences(of: "%3A", with: ":")
             .replacingOccurrences(of: "%3a", with: ":")
+        let pathComponents = identifierParts.dropFirst().map(String.init)
 
-        let isLocalhost = decodedIdentifier == "localhost" || decodedIdentifier.hasPrefix("localhost:")
+        let isLocalhost = decodedHost == "localhost" || decodedHost.hasPrefix("localhost:")
         let scheme = isLocalhost ? "http" : "https"
+        let path = pathComponents.isEmpty ? "/" : "/\(pathComponents.joined(separator: "/"))"
 
-        guard var urlComponents = URLComponents(string: "\(scheme)://\(decodedIdentifier)") else {
+        guard var urlComponents = URLComponents(string: "\(scheme)://\(decodedHost)") else {
             throw DIDValidatorError.invalidURL(url: identifier)
         }
 
@@ -135,15 +166,7 @@ public struct DIDWebIdentifier: DIDProtocol {
             throw DIDValidatorError.invalidURL(url: identifier)
         }
 
-        if host != "localhost" {
-            guard urlComponents.port == nil else {
-                throw DIDValidatorError.urlHasPortNumberWithoutLocalhost
-            }
-        }
-
-        if urlComponents.path.isEmpty {
-            urlComponents.path = "/"
-        }
+        urlComponents.path = path
 
         guard let newURL = urlComponents.url else {
             throw DIDValidatorError.invalidURL(url: urlComponents.url?.absoluteString ?? "Unknown URL")
@@ -157,7 +180,13 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// - Parameter url: The URL to convert.
     /// - Returns: A `String` representation of a `did:web` DID.
     public static func convertURLToDIDWeb(url: URL) -> String {
-        return "did:web:\(url.absoluteString)"
+        guard let host = url.host else {
+            return "did:web:"
+        }
+
+        let encodedPort = url.port.map { "%3A\($0)" } ?? ""
+        let path = url.path == "/" ? "" : url.path.replacingOccurrences(of: "/", with: ":")
+        return "did:web:\(host)\(encodedPort)\(path)"
     }
 
     /// Determines if the string is a `did:web` decentralized identifier (DID).
@@ -165,23 +194,33 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// - Parameter did: The decentralized identifier (DID) to convert.
     /// - Returns: `true` if it is a `did:web` DID, or `false` if it's not (or an incompatible DID).
     public static func isDIDWeb(_ did: String) -> Bool {
-        do {
-            try Self.validate(did: did)
-        } catch {
+        return Self.isValid(did)
+    }
+
+    /// Determines whether a string is a `did:web` value permitted for AT Protocol identity resolution.
+    ///
+    /// The general `did:web` method supports path components and remote ports. AT Protocol identity
+    /// resolution narrows that syntax to a host without a path or remote port, while still permitting a
+    /// port for `localhost`.
+    ///
+    /// - Parameter did: The decentralized identifier (DID) to inspect.
+    /// - Returns: `true` when the DID is a supported AT Protocol `did:web` value.
+    public static func isValidForATProtocol(_ did: String) -> Bool {
+        guard Self.isValid(did) else {
             return false
         }
 
         let components = did.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-        guard URLComponents(string: String(components[1])) != nil else {
+        let identifier = String(components[2])
+        guard !identifier.contains(":") else {
             return false
         }
 
-        do {
-            _ = try Self.convertDIDWebToURL(identifier: String(components[2]))
-
-            return true
-        } catch {
-            return false
-        }
+        let decodedIdentifier = identifier
+            .replacingOccurrences(of: "%3A", with: ":")
+            .replacingOccurrences(of: "%3a", with: ":")
+        let isLocalhost = decodedIdentifier == "localhost" || decodedIdentifier.hasPrefix("localhost:")
+        let hasEncodedPort = identifier.localizedCaseInsensitiveContains("%3A")
+        return isLocalhost || !hasEncodedPort
     }
 }

@@ -22,11 +22,12 @@ public struct DID: DIDProtocol {
     /// The method-specific identifier component.
     public let identifier: String
 
+    /// The complete decentralized identifier (DID) string.
     public var description: String {
         return "\(DID.prefix):\(method.rawValue):\(self.identifier)"
     }
 
-    /// The prefix of of the decentralized identifier (DID).
+    /// The prefix of the decentralized identifier (DID).
     public static let prefix = "did"
 
     /// The maximum length of the decentralized identifier (DID).
@@ -46,32 +47,46 @@ public struct DID: DIDProtocol {
 
         let methodString = String(components[1])
         guard let method = DIDMethod(rawValue: methodString) else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+            throw DIDValidatorError.invalidMethodName(methodName: methodString)
         }
 
-        switch method {
-            case .plc:
-                try DIDPLCIdentifier.validate(did: didString)
-            case .web:
-                try DIDWebIdentifier.validate(did: didString)
-        }
-
+        try Self.validate(did: didString)
         self.method = method
         self.identifier = String(components[2])
     }
 
-    /// Validates a decentralized identifier (DID) to see if it's validated by AT Protocol standards.
+    /// Decodes a DID from its string representation.
     ///
-    /// - Parameter atProtoDID: The DID to validate.
-    /// - Returns: `true` if it's valid, or `false` if not.
-    public static func validate(atProtoDID: String) -> Bool {
-        if atProtoDID.starts(with: "did:plc") {
-            return DIDPLCIdentifier.isATProtoDID(atProtoDID)
-        } else if atProtoDID.starts(with: "did:web") {
-            return DIDWebIdentifier.isDIDWeb(atProtoDID)
-        } else {
-            return false
+    /// - Parameter decoder: The decoder that contains the DID string.
+    ///
+    /// - Throws: A decoding or DID validation error.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try DID(container.decode(String.self))
+    }
+
+    /// Encodes the DID as its string representation.
+    ///
+    /// - Parameter encoder: The encoder that receives the DID string.
+    ///
+    /// - Throws: An encoding error from the supplied encoder.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(description)
+    }
+
+    /// Determines whether a decentralized identifier (DID) is supported by AT Protocol identity resolution.
+    ///
+    /// - Parameter did: The DID to inspect.
+    /// - Returns: `true` when the DID is a valid `did:plc` or AT Protocol-compatible `did:web` value.
+    public static func isValidForATProtocol(_ did: String) -> Bool {
+        if did.hasPrefix("did:plc:") {
+            return DIDPLCIdentifier.isValid(did)
         }
+        if did.hasPrefix("did:web:") {
+            return DIDWebIdentifier.isValidForATProtocol(did)
+        }
+        return false
     }
 
     /// Checks whether the given string value is a valid AT Protocol audience identifier.
@@ -82,8 +97,8 @@ public struct DID: DIDProtocol {
     /// - Followed by a single `#` character,
     /// - Followed by a RFC 3986-validated URI fragment.
     ///
-    /// Examples of valid ATProtoAudience:
-    /// - `did:plc:abc123#session`
+    /// Examples of valid AT Protocol audiences:
+    /// - `did:plc:l3rouwludahu3ui3bt66mfvj#session`
     /// - `did:web:example.com#key1`
     ///
     /// Examples of invalid values:
@@ -93,19 +108,7 @@ public struct DID: DIDProtocol {
     ///
     /// - Parameter value: The string value to check.
     /// - Returns: `true` if the string is valid, or `false` if not.
-    public func isATProtoAudience(value: String) -> Bool {
-        guard let firstHashIndex = value.firstIndex(of: "#") else {
-            return false
-        }
-
-        let nextSearchStart = value.index(after: firstHashIndex)
-        if value[nextSearchStart...].contains("#") {
-            return false
-        }
-
-        let hashOffset = value.distance(from: value.startIndex, to: firstHashIndex) + 1
-        let beforeHash = String(value[..<firstHashIndex])
-
-        return URIFragmentValidator.isValidFragment(value, startingAt: hashOffset) && DID.validate(atProtoDID: beforeHash)
+    public static func isATProtoAudience(value: String) -> Bool {
+        return DIDReferenceValidator.isValidATProtocolAbsolute(value)
     }
 }

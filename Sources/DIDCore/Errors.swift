@@ -8,7 +8,7 @@
 import Foundation
 
 /// Represents errors related to Decentralized Identifiers (DIDs).
-public enum DIDError: Error, LocalizedError, CustomStringConvertible {
+public enum DIDError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The decentralized identifier (DID) is invalid.
     ///
@@ -82,7 +82,7 @@ public enum DIDError: Error, LocalizedError, CustomStringConvertible {
 }
 
 /// Errors that can occur while validating or constructing a DID.
-public enum DIDValidatorError: Error, Equatable, LocalizedError, CustomStringConvertible {
+public enum DIDValidatorError: Error, Sendable, Equatable, LocalizedError, CustomStringConvertible {
 
     /// The decentralized identifier (DID) is empty.
     case emptyDID

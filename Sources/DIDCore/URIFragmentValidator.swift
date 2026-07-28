@@ -30,7 +30,7 @@ public enum URIFragmentValidator {
     ///   Defaults to `nil`.
     ///
     /// - Returns: `true` if the substring represents a valid fragment according to RFC 3986,
-    ///   or `false` if t's invalid.
+    ///   or `false` if it is invalid.
     public static func isValidFragment(_ value: String, startingAt startIndex: Int = 0, endingAt endIndex: Int? = nil) -> Bool {
         let scalars = Array(value.unicodeScalars)
         let lowerBound = max(0, min(startIndex, scalars.count))
@@ -47,7 +47,6 @@ public enum URIFragmentValidator {
                 || code == 46                     // .
                 || code == 95                     // _
                 || code == 126 {                  // ~
-                continue
             } else if code == 33                  // !
                 || code == 36                     // $
                 || code == 38                     // &
@@ -60,23 +59,20 @@ public enum URIFragmentValidator {
                 || code == 59                     // ;
                 || code == 61                     // =
             {
-                continue
             } else if code == 58                  // :
                 || code == 64 {                   // @
-                continue
             } else if code == 47                  // /
                 || code == 63 {                   // ?
-                continue
             } else if code == 37 {                // %
                 if index + 2 >= upperBound {
                     return false
                 }
 
-                let firstHexidecimal = scalars[index + 1].value
-                let secondHexidecimal = scalars[index + 2].value
+                let firstHexadecimal = scalars[index + 1].value
+                let secondHexadecimal = scalars[index + 2].value
 
                 // Both must be hex digits.
-                guard Self.isHexDigit(firstHexidecimal), Self.isHexDigit(secondHexidecimal) else {
+                guard Self.isHexDigit(firstHexadecimal), Self.isHexDigit(secondHexadecimal) else {
                     return false
                 }
 
@@ -91,7 +87,7 @@ public enum URIFragmentValidator {
         return true
     }
 
-    /// Determines whether the hexidecimal value is a digit.
+    /// Determines whether the hexadecimal value is a digit.
     ///
     /// - Parameter asciiValue: The ASCII value to check.
     /// - Returns: `true` if it's a digit, or `false` if it's not.

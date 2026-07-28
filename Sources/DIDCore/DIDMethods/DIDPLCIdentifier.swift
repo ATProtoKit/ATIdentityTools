@@ -15,13 +15,15 @@ public struct DIDPLCIdentifier: DIDProtocol {
     /// This can only be `.plc`.
     public private(set) var method: DIDMethod = .plc
 
+    /// The method-specific identifier component.
     public var identifier: String
 
-    /// The prefix of of the decentralized identifier (DID).
+    /// The prefix of the decentralized identifier (DID).
     ///
     /// This can only be `did`.
     public static let prefix: String = "did"
 
+    /// The exact number of characters in a complete `did:plc` value.
     public static let maxCount: Int = 32
 
     /// Initializes a `DID` object by passing the raw string.
@@ -34,12 +36,40 @@ public struct DIDPLCIdentifier: DIDProtocol {
 
         let methodString = String(components[1])
         guard self.method.rawValue == methodString else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+            throw DIDValidatorError.unexpectedMethod(
+                expected: self.method.rawValue,
+                actual: methodString
+            )
         }
 
         self.identifier = String(components[2])
     }
 
+    /// Decodes a `did:plc` identifier from its string representation.
+    ///
+    /// - Parameter decoder: The decoder that contains the DID string.
+    ///
+    /// - Throws: A decoding or `did:plc` validation error.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try DIDPLCIdentifier(container.decode(String.self))
+    }
+
+    /// Encodes the `did:plc` identifier as its string representation.
+    ///
+    /// - Parameter encoder: The encoder that receives the DID string.
+    ///
+    /// - Throws: An encoding error from the supplied encoder.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(description)
+    }
+
+    /// Validates a `did:plc` decentralized identifier (DID).
+    ///
+    /// - Parameter did: The `did:plc` value to validate.
+    ///
+    /// - Throws: A `DIDValidatorError` describing the malformed component.
     public static func validate(did: String) throws {
         guard did.count > 0 else {
             throw DIDValidatorError.emptyDID
@@ -69,7 +99,10 @@ public struct DIDPLCIdentifier: DIDProtocol {
 
         let methodString = String(methodComponent)
         guard DIDMethod.plc.rawValue == methodString else {
-            throw DIDValidatorError.notABlessedMethodName(unblessedMethodName: methodString)
+            throw DIDValidatorError.unexpectedMethod(
+                expected: DIDMethod.plc.rawValue,
+                actual: methodString
+            )
         }
 
         // Now validate length
@@ -85,14 +118,19 @@ public struct DIDPLCIdentifier: DIDProtocol {
             throw DIDValidatorError.encodingFailed
         }
 
-        // Check if data size is less than 2 KB.
-        guard data.count < 2_048 else {
+        // Check if the data size does not exceed 2 KB.
+        guard data.count <= 2_048 else {
             throw DIDValidatorError.exceedsMaximumSize
         }
 
         try DIDPLCIdentifier.validate(didIdentifier: String(components[2]))
     }
 
+    /// Validates the method-specific identifier of a `did:plc` value.
+    ///
+    /// - Parameter didIdentifier: The method-specific identifier to validate.
+    ///
+    /// - Throws: A `DIDValidatorError` when a character is not part of the PLC base32 alphabet.
     private static func validate(didIdentifier: String) throws {
         let allowedCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz234567")
 
