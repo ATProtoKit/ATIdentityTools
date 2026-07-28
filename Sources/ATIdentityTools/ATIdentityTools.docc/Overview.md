@@ -21,15 +21,24 @@ A child package, DIDCore, is also available, which specifically lets you identif
 ## Quick Example
 
 ```swift
+import ATIdentityTools
+
 do {
-    let handleResolver = HandleResolver()
-    let handleResult = try await handleResolver.resolve(handle: "why.bsky.team")
+    var resolver = IdentityResolver(
+        handleOptions: HandleResolverOptions(timeout: 3),
+        didOptions: DIDResolverOptions(
+            timeout: 3,
+            didCache: MemoryCache()
+        )
+    )
 
-    var didResolver = DIDResolver()
-    let didDocument = try await didResolver.resolve(did: "did:plc:wlef3srsa3hlyzj2hy6yncrh")
+    let identity = try await resolver.resolveVerifiedIdentity(
+        handle: "atproto.com"
+    )
 
-    print("Handle resolved to: \(handleResult ?? "nothing.")")
-    print("DID Document: \(didDocument)")
+    print("Handle: \(identity.handle)")
+    print("DID: \(identity.did)")
+    print("PDS: \(identity.pds.absoluteString)")
 } catch {
     print(error)
 }
@@ -48,6 +57,7 @@ ATIdentityTools is fully open source under the [Apache 2.0 license](https://gith
 - ``DIDPLCResolver``
 - ``DIDWebResolver``
 - ``DIDDocumentResolverProtocol``
+- ``IdentityResolver``
 
 ### Networking
 
@@ -56,11 +66,15 @@ ATIdentityTools is fully open source under the [Apache 2.0 license](https://gith
 
 ### Identity Container
 
+- ``VerifiedIdentity``
 - ``ATProtoData``
+- ``HandleResolutionMethod``
+- ``HandleResolutionFailure``
 
 ### Caching
 
 - ``DIDCache``
+- ``CacheFreshness``
 - ``CacheResult``
 - ``MemoryCache``
 - ``MemoryCache/CacheValue``
@@ -70,10 +84,11 @@ ATIdentityTools is fully open source under the [Apache 2.0 license](https://gith
 - ``ATProtocolDataUtilities``
 - ``DIDUtilities``
 
-### Error Handing
+### Error Handling
 
 - ``ATIdentityToolsError``
 - ``ATProtoDocumentError``
 - ``DIDResolverError``
 - ``HandleResolverError``
+- ``VerifiedIdentityError``
 - ``TimeoutError``
