@@ -131,6 +131,18 @@ public enum DIDValidatorError: Error, Sendable, Equatable, LocalizedError, Custo
     /// - Parameter unblessedMethodName: The unblessed method name.
     case notABlessedMethodName(unblessedMethodName: String)
 
+    /// The DID method name contains invalid characters.
+    ///
+    /// - Parameter methodName: The invalid method name.
+    case invalidMethodName(methodName: String)
+
+    /// The DID uses a valid method other than the one required by the specialized identifier type.
+    ///
+    /// - Parameters:
+    ///   - expected: The required method name.
+    ///   - actual: The method name found in the DID.
+    case unexpectedMethod(expected: String, actual: String)
+
     /// The identifier portion of the decentralized identifier (DID) is empty.
     case emptyIdentifier
 
@@ -192,7 +204,11 @@ public enum DIDValidatorError: Error, Sendable, Equatable, LocalizedError, Custo
             case .emptyMethodName:
                 return "DID method name must not be empty."
             case .notABlessedMethodName(let unblessedMethodName):
-                return "Method name \'\(unblessedMethodName)\' is not blessed. Currently blessed methods include: \(DIDMethod.allCases.map(\.rawValue).joined(separator: ", "))."
+                return "Method name '\(unblessedMethodName)' is not supported for AT Protocol identity resolution."
+            case .invalidMethodName(let methodName):
+                return "Method name '\(methodName)' must contain only lowercase ASCII letters and digits."
+            case .unexpectedMethod(let expected, let actual):
+                return "Expected DID method '\(expected)', but found '\(actual)'."
             case .emptyIdentifier:
                 return "DID identifier must not be empty."
             case .invalidMethodCharacter(let position, let character):
@@ -218,7 +234,7 @@ public enum DIDValidatorError: Error, Sendable, Equatable, LocalizedError, Custo
 }
 
 /// Errors that can occur while validating or constructing a DID document.
-public enum DIDDocumentValidatorError: Error, Equatable, LocalizedError, CustomStringConvertible {
+public enum DIDDocumentValidatorError: Error, Sendable, Equatable, LocalizedError, CustomStringConvertible {
 
     /// There's a duplicate service ID.
     ///
