@@ -12,21 +12,18 @@ import FoundationNetworking
 #endif
 
 /// A structure for resolving decentralized identifiers (DIDs).
-public struct DIDResolver: DIDDocumentResolverProtocol {
+public struct DIDResolver: DIDDocumentResolverProtocol, Sendable {
 
-    /// A dictionary of `did` method resolvers.
-    public let methods: [String: DIDDocumentResolverProtocol]
+    /// The resolver used for each supported AT Protocol DID method.
+    private let methods: [DIDMethod: DIDDocumentResolverProtocol]
 
-    /// A cache related to decentralized identifiers (DIDs). Optional.
+    /// A cache for decentralized identifier (DID) documents. Optional.
     public var didCache: DIDCache?
-
-    /// The transport used to perform HTTP requests.
-    private let networkTransport: NetworkTransport
 
     /// Initializes a new instance of `DIDResolver`.
     ///
     /// - Parameters:
-    ///   - options: A llist of options for resolving decentralized identifiers (DIDs). Optional.
+    ///   - options: A list of options for resolving decentralized identifiers (DIDs). Optional.
     ///   Defaults to `nil`.
     ///   - urlSession: The URL session instances used for requests. Defaults to `.shared`.
     public init(options: DIDResolverOptions? = nil, urlSession: URLSession = .shared) {
@@ -43,45 +40,36 @@ public struct DIDResolver: DIDDocumentResolverProtocol {
     ///   - networkTransport: The transport used to perform DID document fetches.
     internal init(options: DIDResolverOptions? = nil, networkTransport: NetworkTransport) {
         self.didCache = options?.didCache
-        self.networkTransport = networkTransport
 
         let plcURL = options?.plcURL?.absoluteString ?? "https://plc.directory"
         let timeout = options?.timeout ?? 3
 
         self.methods = [
-            "plc": DIDPLCResolver(
+            .plc: DIDPLCResolver(
                 plcURL: plcURL,
                 timeout: timeout,
-                didCache: options?.didCache,
+                didCache: nil,
                 networkTransport: networkTransport
             ),
-            "web": DIDWebResolver(
+            .web: DIDWebResolver(
                 timeout: timeout,
                 networkTransport: networkTransport
             )
         ]
     }
 
+    /// Routes a DID to its supported AT Protocol method resolver.
+    ///
+    /// - Parameter did: The decentralized identifier (DID) to resolve.
+    /// - Returns: The raw DID document JSON.
+    ///
+    /// - Throws: A malformed or unsupported DID error, or an error from the selected method resolver.
     public func resolveRawDIDDocument(did: String) async throws -> String {
-        let components = did.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-        guard components.count == 3,
-              components[0] == "did",
-              !components[1].isEmpty,
-              !components[2].isEmpty else {
-            throw ATIdentityToolsError.poorlyFormattedDID(did: did)
-        }
+        let parsedDID = try DID(did)
+        let didMethod = parsedDID.method
+        let methodName = didMethod.rawValue
 
-        let methodName = String(components[1])
-        switch methodName {
-            case "plc":
-                try DIDPLCIdentifier.validate(did: did)
-            case "web":
-                try DIDWebIdentifier.validate(did: did)
-            default:
-                throw ATIdentityToolsError.unsupportedDIDMethod(didMethod: methodName)
-        }
-
-        guard let method = methods[methodName] else {
+        guard let method = methods[didMethod] else {
             throw ATIdentityToolsError.unsupportedDIDMethod(didMethod: methodName)
         }
 

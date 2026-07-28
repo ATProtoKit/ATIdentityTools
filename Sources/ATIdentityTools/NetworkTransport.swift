@@ -33,6 +33,12 @@ public struct URLSessionNetworkTransport: NetworkTransport {
         self.urlSession = urlSession
     }
 
+    /// Executes a URL request and validates that the response is an HTTP response.
+    ///
+    /// - Parameter urlRequest: The URL request to execute.
+    /// - Returns: The HTTP response and its raw body data.
+    ///
+    /// - Throws: A URL loading error or `URLError.badServerResponse` for a non-HTTP response.
     public func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data) {
         let (responseBodyData, urlResponse) = try await urlSession.data(for: urlRequest)
 

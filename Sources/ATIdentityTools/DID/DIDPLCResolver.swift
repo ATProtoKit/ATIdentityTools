@@ -20,7 +20,7 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
     /// The time the request can take before it times out, in seconds.
     public let timeout: Int
 
-    /// A cache related to decentralized identifiers (DIDs). Optional.
+    /// A cache for DID documents. Optional.
     public var didCache: DIDCache?
 
     /// The transport used to perform HTTP requests.
@@ -56,6 +56,12 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
         self.networkTransport = networkTransport
     }
 
+    /// Retrieves a raw `did:plc` document from the configured PLC directory.
+    ///
+    /// - Parameter did: The `did:plc` value to resolve.
+    /// - Returns: The raw DID document JSON.
+    ///
+    /// - Throws: A DID validation, timeout, URL loading, or HTTP status error.
     public func resolveRawDIDDocument(did: String) async throws -> String {
         try DIDPLCIdentifier.validate(did: did)
         guard timeout > 0 else {
@@ -63,7 +69,8 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
         }
 
         return try await DIDUtilities.timed(seconds: UInt64(self.timeout)) {
-            guard let plcHost = URL(string: plcURL), let url = URL(string: did.encodedForURIComponent, relativeTo: plcHost) else {
+            guard let plcHost = URL(string: plcURL),
+                  let url = URL(string: "/\(did.encodedForURIComponent)", relativeTo: plcHost) else {
                 throw URLError(.badURL)
             }
 
@@ -80,6 +87,8 @@ public struct DIDPLCResolver: DIDDocumentResolverProtocol, Sendable {
                     }
 
                     return responseString
+                case 404:
+                    throw ATIdentityToolsError.didNotFound(did: did)
                 default:
                     throw DIDResolverError.requestFailed(
                         resolver: "DIDPLCResolver",

@@ -17,7 +17,7 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     /// The time the request can take before it times out, in seconds.
     public let timeout: Int
 
-    /// A cache related to decentralized identifiers (DIDs). Optional.
+    /// A cache for decentralized identifier (DID) documents. Optional.
     public var didCache: DIDCache?
 
     /// The transport used to perform HTTP requests.
@@ -40,15 +40,19 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
         )
     }
 
+    /// Retrieves a raw AT Protocol-compatible `did:web` document.
+    ///
+    /// - Parameter did: The `did:web` value to resolve.
+    /// - Returns: The raw DID document JSON.
+    ///
+    /// - Throws: A DID validation, AT Protocol policy, timeout, URL loading, or HTTP status error.
     public func resolveRawDIDDocument(did: String) async throws -> String {
-        let identifier: DIDWebIdentifier
-        do {
-            identifier = try DIDWebIdentifier(did)
-        } catch {
-            if did.split(separator: ":", omittingEmptySubsequences: false).count > 3 {
-                throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
-            }
-            throw ATIdentityToolsError.poorlyFormattedDID(did: did)
+        let identifier = try DIDWebIdentifier(did)
+        if did.split(separator: ":", omittingEmptySubsequences: false).count > 3 {
+            throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
+        }
+        guard DIDWebIdentifier.isValidForATProtocol(did) else {
+            throw ATIdentityToolsError.unsupportedDIDWebPort(did: did)
         }
 
         let baseURL = try DIDWebIdentifier.convertDIDWebToURL(identifier: identifier.identifier)
@@ -76,6 +80,8 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
                     }
 
                     return responseString
+                case 404:
+                    throw ATIdentityToolsError.didNotFound(did: did)
                 default:
                     throw DIDResolverError.requestFailed(
                         resolver: "DIDWebResolver",

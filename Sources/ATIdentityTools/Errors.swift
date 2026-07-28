@@ -8,9 +8,9 @@
 import Foundation
 
 /// Errors that can occur with respect to identities.
-public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible {
+public enum ATIdentityToolsError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
-    /// The JSON object is invaalid.
+    /// The JSON object is invalid.
     case invalidJSON
 
     /// The decentralized identifier (DID) was not found.
@@ -18,7 +18,7 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
     /// - Parameter did: The decentralized identifier (DID) that wasn't found.
     case didNotFound(did: String)
 
-    /// The decentralized identifier (DID) was not formatted propertly.
+    /// The decentralized identifier (DID) was not formatted properly.
     ///
     /// - Parameter did: The decentralized identifier (DID) that was poorly formatted.
     case poorlyFormattedDID(did: String)
@@ -43,6 +43,11 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
     /// - Parameter did: The `did:web` that contains the unsupported web path.
     case unsupportedDIDWebPath(did: String)
 
+    /// The `did:web` contains a remote port that AT Protocol identity resolution does not permit.
+    ///
+    /// - Parameter did: The unsupported `did:web` value.
+    case unsupportedDIDWebPort(did: String)
+
     /// The DID document identifier does not match the requested DID.
     ///
     /// - Parameters:
@@ -66,6 +71,8 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
                 return "The DID Document for '\(did)' is incomplete."
             case .unsupportedDIDWebPath(let did):
                 return "The web path for '\(did)' is unsupported."
+            case .unsupportedDIDWebPort(let did):
+                return "The remote port in '\(did)' is unsupported for AT Protocol identity resolution."
             case .didDocumentIDMismatch(let expected, let actual):
                 return "The DID document identifier '\(actual)' does not match the requested DID '\(expected)'."
         }
@@ -77,7 +84,7 @@ public enum ATIdentityToolsError: Error, LocalizedError, CustomStringConvertible
 }
 
 /// Errors that can occur with respect to ``ATProtoData``.
-public enum ATProtoDocumentError: Error, LocalizedError, CustomStringConvertible {
+public enum ATProtoDocumentError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The key type is unsupported.
     ///
@@ -102,7 +109,7 @@ public enum ATProtoDocumentError: Error, LocalizedError, CustomStringConvertible
 }
 
 /// Errors that can occur when validating decentralized identifiers (DIDs).
-public enum DIDResolverError: Error, LocalizedError, CustomStringConvertible {
+public enum DIDResolverError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The URL request failed.
     case requestFailed(resolver: String, code: Int, message: String)

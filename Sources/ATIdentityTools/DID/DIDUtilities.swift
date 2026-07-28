@@ -12,7 +12,7 @@ public enum DIDUtilities {
 
     /// Executes an async operation with a timeout.
     ///
-    /// If the timeout elapses, the task is cancelled. Use `Task.checkCancellation()`. to check
+    /// If the timeout elapses, the task is cancelled. Use `Task.checkCancellation()` to check
     /// for cancellations.
     ///
     /// - Parameters:
@@ -20,7 +20,7 @@ public enum DIDUtilities {
     ///   - operation: The async closure to execute.
     /// - Returns: The result of the operation if completed within time.
     ///
-    /// - Throws: `CancellationError` if the task times out or is cancelled.
+    /// - Throws: `TimeoutError.timeout` if the timeout elapses, or an error from the operation.
     public static func timed<T: Sendable>(
         seconds: UInt64,
         operation: @escaping @Sendable () async throws -> T
