@@ -9,7 +9,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import ATCommonWeb
+import DIDCore
 @testable import ATIdentityTools
 
 public actor ResolverTestTransport: NetworkTransport {
@@ -17,7 +17,11 @@ public actor ResolverTestTransport: NetworkTransport {
     private var webServers: [Int: DIDWebFixtureServer] = [:]
 
     public func putPLCDocument(_ document: DIDDocument) {
-        return plcDocuments[document.id] = document
+        return plcDocuments[document.id.description] = document
+    }
+
+    public func putPLCDocument(_ document: DIDDocument, for did: String) {
+        return plcDocuments[did] = document
     }
 
     internal func registerWebServer(_ server: DIDWebFixtureServer) {

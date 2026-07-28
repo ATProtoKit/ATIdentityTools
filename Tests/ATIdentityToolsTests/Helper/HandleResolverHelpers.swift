@@ -11,13 +11,13 @@ public enum HandleResolverHelpers {
     public static let dnsLookup: HandleResolver.DNSLookup = { name, _, _ in
         switch name {
             case "_atproto.simple.test":
-                return ["did=did:example:simpleDid"]
+                return ["did=did:plc:abcdefghijklmnopqrstuvwx"]
             case "_atproto.noisy.test":
                 return [
                     "blah blah blah",
                     "did:example:fakeDid",
                     "atproto=did:example:fakeDid",
-                    "did=did:example:noisyDid",
+                    "did=did:plc:bcdefghijklmnopqrstuvwxy",
                     "chunk long domain aspdfoiuwerpoaisdfupasodfiuaspdfoiuasdpfoiausdfpaosidfuaspodifuaspdfoiuasdpfoiasudfpasodifuaspdofiuaspdfoiuasdapsodfiuweproiasudfpoasidfu"
                 ]
             case "_atproto.bad.test":
@@ -28,7 +28,10 @@ public enum HandleResolverHelpers {
                     "chunk long domain aspdfoiuwerpoaisdfupasodfiuaspdfoiuasdpfoiausdfpaosidfuaspodifuaspdfoiuasdpfoiasudfpasodifuaspdofiuaspdfoiuasdapsodfiuweproiasudfpoasidfu"
                 ]
             case "_atproto.multi.test":
-                return ["did=did:example:firstDid", "did=did:example:secondDid"]
+                return [
+                    "did=did:plc:abcdefghijklmnopqrstuvwx",
+                    "did=did:plc:bcdefghijklmnopqrstuvwxy"
+                ]
             default:
                 return []
         }

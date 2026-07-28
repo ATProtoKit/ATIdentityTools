@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import ATCommonWeb
+import DIDCore
 
 public struct DIDWebFixtureServer: Sendable {
     public let database: DIDWebFixtureStore
@@ -27,7 +27,7 @@ public struct DIDWebFixtureServer: Sendable {
     }
 
     public func put(_ didDocument: DIDDocument) async {
-        return await database.put(key: Self.idToPath(didDocument.id), value: didDocument)
+        return await database.put(key: Self.idToPath(didDocument.id.description), value: didDocument)
     }
 
     public func delete(_ didOrDocument: String) async {
@@ -35,7 +35,7 @@ public struct DIDWebFixtureServer: Sendable {
     }
 
     public func delete(_ didDocument: DIDDocument) async {
-        await delete(didDocument.id)
+        await delete(didDocument.id.description)
     }
 
     public static func idToPath(_ id: String) -> String {

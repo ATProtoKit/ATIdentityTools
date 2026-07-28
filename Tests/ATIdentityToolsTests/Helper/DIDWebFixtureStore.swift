@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import ATCommonWeb
+import DIDCore
 
 public actor DIDWebFixtureStore {
     private var store: [String: DIDDocument] = [:]

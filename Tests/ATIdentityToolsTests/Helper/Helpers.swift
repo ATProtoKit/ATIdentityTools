@@ -6,8 +6,8 @@
 //
 
 import Foundation
-import ATCommonWeb
 import ATCryptography
+import DIDCore
 @testable import ATIdentityTools
 
 public struct ResolverFixture {
@@ -36,38 +36,42 @@ public func makeResolverFixture() async throws -> ResolverFixture {
     let webPort = makeTestPort()
     let webDid = "did:web:localhost%3A\(webPort)"
 
-    let plcDocument = DIDDocument(
-        id: plcDid,
-        alsoKnownAs: ["at://\(handle)"],
-        verificationMethod: [
-            VerificationMethod(
-                id: "#atproto",
-                type: "Multikey",
-                controller: plcDid,
-                multibasePublicKey: String(signingDIDKey.dropFirst("did:key:".count))
+    let plcDocument = try DIDDocument(
+        id: DID(plcDid),
+        alsoKnownAs: [requiredTestURL("at://\(handle)")],
+        service: [
+            DIDDocument.DIDService(
+                id: DIDDocument.DIDService.DIDRelativeURI("#atproto_pds"),
+                type: .single("AtprotoPersonalDataServer"),
+                serviceEndpoint: .uri(requiredTestURL(pds))
             )
         ],
-        service: [
-            Service(
-                id: "#atproto_pds",
-                type: "AtprotoPersonalDataServer",
-                serviceEndpoint: pds
+        verificationMethod: [
+            .method(
+                DIDDocument.DIDVerificationMethod(
+                id: DIDDocument.DIDService.DIDRelativeURI("#atproto"),
+                type: "Multikey",
+                controller: .single(DID(plcDid)),
+                multibasePublicKey: String(signingDIDKey.dropFirst("did:key:".count))
+            )
             )
         ]
     )
 
-    let webDocument = DIDDocument(
-        id: webDid,
+    let webDocument = try DIDDocument(
+        id: DID(webDid),
         alsoKnownAs: plcDocument.alsoKnownAs,
+        service: plcDocument.service,
         verificationMethod: [
-            VerificationMethod(
-                id: "\(webDid)#atproto",
+            .method(
+                DIDDocument.DIDVerificationMethod(
+                id: DIDDocument.DIDService.DIDRelativeURI("\(webDid)#atproto"),
                 type: "Multikey",
-                controller: webDid,
+                controller: .single(DID(webDid)),
                 multibasePublicKey: String(signingDIDKey.dropFirst("did:key:".count))
             )
-        ],
-        service: plcDocument.service
+            )
+        ]
     )
 
     let webDatabase = DIDWebFixtureStore.memory()
@@ -106,22 +110,24 @@ public func makeDIDCacheFixture(didCache: MemoryCache) async throws -> DIDCacheF
     let signingKey = try K256Keypair.create()
     let signingDIDKey = try signingKey.did()
     let did = "did:plc:\(testMakePLCSuffix())"
-    let document = DIDDocument(
-        id: did,
-        alsoKnownAs: ["at://\(handle)"],
-        verificationMethod: [
-            VerificationMethod(
-                id: "#atproto",
-                type: "Multikey",
-                controller: did,
-                multibasePublicKey: String(signingDIDKey.dropFirst("did:key:".count))
+    let document = try DIDDocument(
+        id: DID(did),
+        alsoKnownAs: [requiredTestURL("at://\(handle)")],
+        service: [
+            DIDDocument.DIDService(
+                id: DIDDocument.DIDService.DIDRelativeURI("#atproto_pds"),
+                type: .single("AtprotoPersonalDataServer"),
+                serviceEndpoint: .uri(requiredTestURL(pds))
             )
         ],
-        service: [
-            Service(
-                id: "#atproto_pds",
-                type: "AtprotoPersonalDataServer",
-                serviceEndpoint: pds
+        verificationMethod: [
+            .method(
+                DIDDocument.DIDVerificationMethod(
+                id: DIDDocument.DIDService.DIDRelativeURI("#atproto"),
+                type: "Multikey",
+                controller: .single(DID(did)),
+                multibasePublicKey: String(signingDIDKey.dropFirst("did:key:".count))
+            )
             )
         ]
     )
@@ -152,4 +158,11 @@ public func makeTestPort() -> Int {
     let raw = UUID().uuidString.replacingOccurrences(of: "-", with: "")
     let value = Int(raw.prefix(4), radix: 16) ?? 0
     return 20_000 + (value % 10_000)
+}
+
+public func requiredTestURL(_ value: String) throws -> URL {
+    guard let url = URL(string: value) else {
+        throw URLError(.badURL)
+    }
+    return url
 }
