@@ -127,7 +127,7 @@ public enum DIDResolverError: Error, Sendable, LocalizedError, CustomStringConve
 }
 
 /// Errors that can occur while resolving handles.
-public enum HandleResolverError: Error, LocalizedError, CustomStringConvertible {
+public enum HandleResolverError: Error, Sendable, Equatable, LocalizedError, CustomStringConvertible {
 
     /// The handle does not include a valid Decentralized Identifier (DID).
     ///
@@ -144,6 +144,20 @@ public enum HandleResolverError: Error, LocalizedError, CustomStringConvertible 
     /// - Parameter handle: The handle with conflicting DNS records.
     case conflictingDNSRecords(handle: String)
 
+    /// Every available handle-resolution strategy failed operationally.
+    ///
+    /// - Parameters:
+    ///   - handle: The normalized handle.
+    ///   - failures: The strategy-specific failure diagnostics.
+    case resolutionFailed(handle: String, failures: [HandleResolutionFailure])
+
+    /// None of the configured backup nameservers could be resolved to an IP address.
+    ///
+    /// - Parameters:
+    ///   - nameservers: The configured backup nameserver host names.
+    ///   - reasons: The address-family or nameserver-specific failure descriptions.
+    case backupNameserverResolutionFailed(nameservers: [String], reasons: [String])
+
     public var errorDescription: String? {
         switch self {
             case .didNotFound(let handle):
@@ -152,6 +166,15 @@ public enum HandleResolverError: Error, LocalizedError, CustomStringConvertible 
                 return "The handle '\(handle)' is invalid."
             case .conflictingDNSRecords(let handle):
                 return "DNS returned conflicting DIDs for handle: \(handle)"
+            case .resolutionFailed(let handle, let failures):
+                let details = failures
+                    .map { "\($0.method.rawValue): \($0.message)" }
+                    .joined(separator: "; ")
+                return "Every available resolution strategy failed for '\(handle)' (\(details))."
+            case .backupNameserverResolutionFailed(let nameservers, let reasons):
+                let details = reasons.isEmpty ? "No address records were returned." : reasons.joined(separator: "; ")
+                return "No IP address could be resolved for backup nameservers " +
+                    "'\(nameservers.joined(separator: ", "))': \(details)"
         }
     }
 

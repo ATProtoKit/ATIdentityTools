@@ -11,10 +11,10 @@ import DIDCore
 /// A list of options as a result of resolving a handle.
 public struct HandleResolverOptions: Sendable {
 
-    /// The amount of seconds before the request times out. Optional.
+    /// Optional. The number of seconds before the request times out.
     public let timeout: Int?
 
-    /// An array of backup nameservers for the identity. Optional.
+    /// Optional. An array of backup nameservers for the identity.
     public let backupNameservers: [String]?
 
     /// Creates an instance of `HandleResolverOptions` with handle resolver options.
@@ -25,6 +25,39 @@ public struct HandleResolverOptions: Sendable {
     public init(timeout: Int? = nil, backupNameservers: [String]? = nil) {
         self.timeout = timeout
         self.backupNameservers = backupNameservers
+    }
+}
+
+/// A handle-resolution strategy.
+public enum HandleResolutionMethod: String, Sendable, Equatable {
+
+    /// The `_atproto` DNS TXT record lookup.
+    case dns
+
+    /// The HTTPS `.well-known/atproto-did` lookup.
+    case http
+
+    /// A DNS TXT lookup through configured backup nameservers.
+    case backupDNS
+}
+
+/// A diagnostic record for a failed handle-resolution strategy.
+public struct HandleResolutionFailure: Sendable, Equatable {
+
+    /// The strategy that failed.
+    public let method: HandleResolutionMethod
+
+    /// A concise description of the failure.
+    public let message: String
+
+    /// Creates a handle-resolution failure.
+    ///
+    /// - Parameters:
+    ///   - method: The strategy that failed.
+    ///   - message: A concise description of the failure.
+    public init(method: HandleResolutionMethod, message: String) {
+        self.method = method
+        self.message = message
     }
 }
 
@@ -167,6 +200,18 @@ public struct CacheResult: Sendable, Equatable {
 }
 
 /// A protocol used to manage caches for decentralized identifiers (DIDs).
+///
+/// This protocol corresponds to `DidCache` in the official TypeScript `identity` package while using
+/// Swift API naming and value semantics:
+///
+/// - ``store(_:for:)`` corresponds to `cacheDid(did, doc)`.
+/// - ``entry(for:)`` corresponds to `checkCache(did)`.
+/// - ``removeValue(for:)`` corresponds to `clearEntry(did)`.
+/// - ``removeAll()`` corresponds to `clear()`.
+///
+/// TypeScript's cache-level `refreshCache` operation accepts a network-fetching closure. In Swift,
+/// refresh orchestration belongs to ``DIDDocumentResolverProtocol/refreshCache(did:)`` so a cache
+/// implementation only stores and classifies values.
 public protocol DIDCache: Sendable {
 
     /// Stores a DID document.
@@ -176,13 +221,13 @@ public protocol DIDCache: Sendable {
     ///   - did: The decentralized identifier (DID) used as the cache key.
     mutating func store(_ didDocument: DIDDocument, for did: String) async throws
 
-    /// Retrieves the cached entry for a Decentralized Identifier (DID).
+    /// Retrieves the cached entry for a DID.
     ///
     /// - Parameter did: The decentralized identifier (DID).
-    /// - Returns: The cached entry, or `nil` if no entry exists.
+    /// - Returns: The cached entry, or `nil` when no entry exists.
     func entry(for did: String) async throws -> CacheResult?
 
-    /// Removes the cached entry for a Decentralized Identifier (DID).
+    /// Removes the cached entry for a DID.
     ///
     /// - Parameter did: The decentralized identifier (DID) whose entry should be removed.
     mutating func removeValue(for did: String) async throws

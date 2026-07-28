@@ -24,10 +24,10 @@ public actor HandleResolver: Sendable {
     /// The amount of time (in seconds) allowed for the request to run before it times out.
     public let timeout: Int
 
-    /// An array of backup nameservers. Optional.
+    /// An array of backup nameservers. Optioinal.
     public let backupNameservers: [String]?
 
-    /// An array of IP addresses for the backup nameservers. Optional.
+    /// An array of IP addresses for the backup nameservers. Optional. Defaults to an empty array.
     public var backupNameserverIPs: [String]? = []
 
     /// A function type that performs a DNS TXT lookup for the given name using a timeout and
@@ -58,7 +58,7 @@ public actor HandleResolver: Sendable {
     private let networkTransport: NetworkTransport
 
     /// The default, production DNS TXT lookup implementation for `HandleResolver`, which returns an array
-    /// of TXT record settings returned by the DNS query..
+    /// of TXT record settings returned by the DNS query.
     private static let liveDNSLookup: DNSLookup = { name, timeout, servers in
         var options = CAresDNSResolver.Options.default
         options.timeoutMillis = Int32(timeout * 1_000)
@@ -77,9 +77,28 @@ public actor HandleResolver: Sendable {
         var options = CAresDNSResolver.Options.default
         options.timeoutMillis = Int32(timeout * 1_000)
         let resolver = try AsyncDNSResolver(options: options)
-        let ipv4Addresses = try await resolver.queryA(name: name).map(\.address.address)
-        let ipv6Addresses = (try? await resolver.queryAAAA(name: name).map(\.address.address)) ?? []
-        return ipv4Addresses + ipv6Addresses
+        var addresses: [String] = []
+        var failures: [String] = []
+
+        do {
+            addresses.append(contentsOf: try await resolver.queryA(name: name).map(\.address.address))
+        } catch {
+            failures.append("IPv4: \(error.localizedDescription)")
+        }
+
+        do {
+            addresses.append(contentsOf: try await resolver.queryAAAA(name: name).map(\.address.address))
+        } catch {
+            failures.append("IPv6: \(error.localizedDescription)")
+        }
+
+        guard !addresses.isEmpty else {
+            throw HandleResolverError.backupNameserverResolutionFailed(
+                nameservers: [name],
+                reasons: failures
+            )
+        }
+        return addresses
     }
 
     /// Initializes an instance of `HandleResolver`.
@@ -183,49 +202,78 @@ public actor HandleResolver: Sendable {
     ///
     /// - Parameter handle: The handle (domain) to resolve.
     /// - Returns: The resolved Decentralized Identifier (DID), or `nil` if not found.
+    ///
+    /// - Throws: A handle validation error, conflicting DNS record error, or an aggregate resolution
+    /// error containing the failed methods.
     public func resolve(handle: String) async throws -> String? {
         let normalizedHandle = try Self.normalize(handle: handle)
-        let dnsResult: String?
+        var failures: [HandleResolutionFailure] = []
 
         do {
-            dnsResult = try await resolveDNS(with: normalizedHandle)
+            if let result = try await resolveDNS(for: normalizedHandle) {
+                return result
+            }
         } catch let error as HandleResolverError {
             if case .conflictingDNSRecords = error {
                 throw error
             }
-            dnsResult = nil
+            failures.append(
+                HandleResolutionFailure(method: .dns, message: error.localizedDescription)
+            )
         } catch {
-            dnsResult = nil
+            failures.append(
+                HandleResolutionFailure(method: .dns, message: error.localizedDescription)
+            )
         }
 
-        let httpResult = try? await resolveHTTP(with: normalizedHandle)
+        do {
+            if let result = try await resolveHTTP(for: normalizedHandle) {
+                return result
+            }
+        } catch {
+            failures.append(
+                HandleResolutionFailure(method: .http, message: error.localizedDescription)
+            )
+        }
 
-        if let dnsResult {
-            return dnsResult
+        do {
+            if let result = try await resolveDNSBackup(for: normalizedHandle) {
+                return result
+            }
+        } catch {
+            failures.append(
+                HandleResolutionFailure(method: .backupDNS, message: error.localizedDescription)
+            )
         }
-        if let httpResult {
-            return httpResult
+
+        guard failures.isEmpty else {
+            throw HandleResolverError.resolutionFailed(
+                handle: normalizedHandle,
+                failures: failures
+            )
         }
-        return try await resolveDNSBackup(with: normalizedHandle)
+        return nil
     }
 
     /// Resolves the DNS with a handle to get the DID Document.
     ///
     /// - Parameter handle: The handle to resolve.
     /// - Returns: The DID Document, or `nil` (if it can't find a valid one).
-    public func resolveDNS(with handle: String) async throws -> String? {
+    ///
+    /// - Throws: A handle validation, DNS lookup, or conflicting DNS record error.
+    public func resolveDNS(for handle: String) async throws -> String? {
         let normalizedHandle = try Self.normalize(handle: handle)
         let chunkedResults = try await self.dnsLookup("\(Self.subdomain).\(normalizedHandle)", self.timeout, nil)
-        return try await self.parseDNSResult(chuckedResult: chunkedResults, handle: normalizedHandle)
+        return try Self.parseDNSResult(records: chunkedResults, handle: normalizedHandle)
     }
 
     /// Fetches the DID document from the given handle using HTTP.
     ///
-    /// - Parameter handle: The andle to resolve.
+    /// - Parameter handle: The handle to resolve.
     /// - Returns: The DID Document, or `nil` (if the fetching fails).
     ///
     /// - Throws: An error if the URL is poorly constructed, or if the resolution fails.
-    public func resolveHTTP(with handle: String) async throws -> String? {
+    public func resolveHTTP(for handle: String) async throws -> String? {
         let normalizedHandle = try Self.normalize(handle: handle)
         guard timeout > 0 else {
             throw TimeoutError.timeout
@@ -242,6 +290,9 @@ public actor HandleResolver: Sendable {
             request.setValue("text/plain", forHTTPHeaderField: "Accept")
             let (response, data) = try await self.networkTransport.response(for: request)
 
+            if response.statusCode == 404 {
+                return nil
+            }
             guard (200..<300).contains(response.statusCode) else {
                 throw DIDResolverError.requestFailed(
                     resolver: "HandleResolver",
@@ -263,29 +314,28 @@ public actor HandleResolver: Sendable {
     ///
     /// - Parameter handle: The handle to resolve.
     /// - Returns: A DID Document, or `nil` (if it can't find a valid one).
-    public func resolveDNSBackup(with handle: String) async throws -> String? {
+    ///
+    /// - Throws: A handle validation, timeout, DNS lookup, nameserver lookup, or conflicting DNS
+    /// record error.
+    public func resolveDNSBackup(for handle: String) async throws -> String? {
         let normalizedHandle = try Self.normalize(handle: handle)
         guard timeout > 0 else {
             throw TimeoutError.timeout
         }
 
         return try await DIDUtilities.timed(seconds: UInt64(self.timeout)) {
-            do {
-                let backupIPAddresses = await self.getBackupNameserverIPs()
-                guard let backupIPAddresses = backupIPAddresses, backupIPAddresses.count > 0 else {
-                    return nil
-                }
-
-                let chunkedResults = try await self.dnsLookup(
-                    "\(Self.subdomain).\(normalizedHandle)",
-                    self.timeout,
-                    backupIPAddresses
-                )
-
-                return try await self.parseDNSResult(chuckedResult: chunkedResults, handle: normalizedHandle)
-            } catch {
+            let backupIPAddresses = try await self.getBackupNameserverIPs()
+            guard let backupIPAddresses, !backupIPAddresses.isEmpty else {
                 return nil
             }
+
+            let chunkedResults = try await self.dnsLookup(
+                "\(Self.subdomain).\(normalizedHandle)",
+                self.timeout,
+                backupIPAddresses
+            )
+
+            return try Self.parseDNSResult(records: chunkedResults, handle: normalizedHandle)
         }
     }
 
@@ -293,12 +343,18 @@ public actor HandleResolver: Sendable {
     /// decentralized identifier (DID) value.
     ///
     /// - Parameters:
-    ///   - chuckedResult: An array of TXT records.
+    ///   - records: An array of TXT records.
     ///   - handle: The handle whose records were queried. Defaults to `"unknown"`.
     /// - Returns: A valid TXT record, which contains a decentralized identifier (DID), or `nil`
     /// (if there is none).
-    public func parseDNSResult(chuckedResult: [String], handle: String = "unknown") async throws -> String? {
-        let candidates = chuckedResult.compactMap { record -> String? in
+    ///
+    /// This is the Swift counterpart of the official TypeScript `parseDnsResult` helper. It is static
+    /// and nonisolated because parsing records requires neither asynchronous work nor actor state.
+    public nonisolated static func parseDNSResult(
+        records: [String],
+        handle: String = "unknown"
+    ) throws -> String? {
+        let candidates = records.compactMap { record -> String? in
             let trimmedRecord = record.trimmingCharacters(in: .whitespacesAndNewlines)
             guard trimmedRecord.hasPrefix(Self.prefix) else {
                 return nil
@@ -322,7 +378,10 @@ public actor HandleResolver: Sendable {
     ///
     /// - Returns: An array of IP addresses for backup nameservers, or `nil` if no backup nameservers can
     /// be found.
-    public func getBackupNameserverIPs() async -> [String]? {
+    ///
+    /// - Throws: `HandleResolverError.backupNameserverResolutionFailed` when configured nameservers
+    /// exist but none can be resolved.
+    public func getBackupNameserverIPs() async throws -> [String]? {
         if let backupNameserverIPs, !backupNameserverIPs.isEmpty {
             return backupNameserverIPs
         }
@@ -331,20 +390,27 @@ public actor HandleResolver: Sendable {
             return backupNameservers
         }
 
-        do {
-            var ipAddressResults: [String] = []
-
-            for nameserver in backupNameservers {
+        var ipAddressResults: [String] = []
+        var failures: [String] = []
+        for nameserver in backupNameservers {
+            do {
                 let resolvedAddresses = try await dnsAddressLookup(nameserver, timeout)
                 ipAddressResults.append(contentsOf: resolvedAddresses)
+            } catch {
+                failures.append("\(nameserver): \(error.localizedDescription)")
             }
-
-            let uniqueResults = Array(Set(ipAddressResults)).sorted()
-            backupNameserverIPs = uniqueResults
-            return uniqueResults
-        } catch {
-            return nil
         }
+
+        guard !ipAddressResults.isEmpty else {
+            throw HandleResolverError.backupNameserverResolutionFailed(
+                nameservers: backupNameservers,
+                reasons: failures
+            )
+        }
+
+        let uniqueResults = Array(Set(ipAddressResults)).sorted()
+        backupNameserverIPs = uniqueResults
+        return uniqueResults
     }
 
     /// Determines whether a string is an IPv4 or IPv6 address.
@@ -372,12 +438,6 @@ public actor HandleResolver: Sendable {
     /// - Parameter did: The Decentralized Identifier (DID) to validate.
     /// - Returns: `true` when the Decentralized Identifier (DID) is a valid `did:plc` or supported `did:web` value.
     private nonisolated static func isValidATProtocolDID(_ did: String) -> Bool {
-        if did.hasPrefix("did:plc:") {
-            return (try? DIDPLCIdentifier.validate(did: did)) != nil
-        }
-        if did.hasPrefix("did:web:") {
-            return (try? DIDWebIdentifier.validate(did: did)) != nil
-        }
-        return false
+        return DID.isValidForATProtocol(did)
     }
 }
