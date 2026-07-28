@@ -24,12 +24,13 @@
 
 </div>
 
-ATIdentityTools is a Swift library to utilize identities in the AT Protocol. Given the importance of identities in the protocol, this package is needed to handle them. It includes finding, resolving, and validation for a given identity.
+ATIdentityTools is a Swift library for resolving and validating identities in the AT Protocol. Given the importance of identities, this package is needed to handle them. It supports handle resolution, DID Document resolution, and bidirectional identity verification.
 
-This Swift package handles the following parts with an user account:
+This Swift package handles the following parts of a user account:
 - The handle.
-- The Decentralized identifier (DID).
+- The Decentralized Identifier (DID).
 - The DID Document.
+- The AT Protocol signing key and Personal Data Server (PDS).
 
 A child package named _DIDCore_ has additional features specific to DIDs.
 
@@ -40,37 +41,21 @@ This package relates to identity resolution and validation. This, and _DIDCore_,
 ## Quick Example
 ```swift
 do {
-    // Create instances of the handle and DID resolvers.
-    let handleResolver = HandleResolver()
-    var didResolver = DIDResolver()
+    var resolver = IdentityResolver(
+        handleOptions: HandleResolverOptions(timeout: 3),
+        didOptions: DIDResolverOptions(
+            timeout: 3,
+            didCache: MemoryCache()
+        )
+    )
 
-    // Add the handle and resolve it.
-    let handle = "atproto.com"
-    let did = try await handleResolver.resolve(handle: handle)
+    let identity = try await resolver.resolveVerifiedIdentity(
+        handle: "atproto.com"
+    )
 
-    if let did = did {
-        // Now you can view the DID...
-        print("Handle resolved to: \(did)") // did:plc:ewvi7nxzyoun6zhxrhs64oiz
-
-        // ... and resolve that to get the DID Document.
-        let didDocument = try await didResolver.resolve(did: did)
-        print("DID Document: \(didDocument)")
-
-        // Additional retries of the same DID will be cached for a period of time.
-        // You can disable this by force refreshing.
-        let secondDIDDocument = try await didResolver.resolve(did: did, willForceRefresh: true)
-        print("Second DID Document: \(secondDIDDocument)")
-
-        // Helper methods can also use the same cache.
-        let data = try await didResolver.resolveATProtocolData(for: did)
-        print("Resolved AT Protocol Data: \(data)")
-
-        if data.handle != handle {
-            print("Handle mismatch.")
-        }
-    } else {
-        print("No DID found for handle.")
-    }
+    print("Handle: \(identity.handle)")
+    print("DID: \(identity.did)")
+    print("PDS: \(identity.pds)")
 } catch {
     print(error)
 }
@@ -92,7 +77,7 @@ targets: [
         // name: "[name of target]",
         dependencies: [
             .product(name: "ATIdentityTools", package: "atidentitytools"),
-            .product(name: "DIDCore", package: "didcore")
+            .product(name: "DIDCore", package: "atidentitytools")
         ]
     )
 ]
