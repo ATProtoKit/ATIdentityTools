@@ -72,7 +72,7 @@ public struct `DID Parsing` {
 
         let resolver = DIDResolver()
         let document = try await resolver.validateDIDDocument(docJSON, did: did)
-        let atpData = try #require(ATProtocolDataUtilities.parseToATProtoDocument(didDocument: document))
+        let atpData = try ATProtocolDataUtilities.parseToATProtoDocument(didDocument: document)
 
         #expect(atpData.did == did)
         #expect(atpData.handle == "dholms.xyz")
@@ -114,7 +114,7 @@ public struct `DID Parsing` {
 
         let resolver = DIDResolver()
         let document = try await resolver.validateDIDDocument(docJSON, did: did)
-        let atpData = try #require(ATProtocolDataUtilities.parseToATProtoDocument(didDocument: document))
+        let atpData = try ATProtocolDataUtilities.parseToATProtoDocument(didDocument: document)
 
         #expect(atpData.did == did)
         #expect(atpData.handle == "dholms.xyz")
