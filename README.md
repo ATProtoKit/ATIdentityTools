@@ -40,6 +40,8 @@ This package relates to identity resolution and validation. This, and _DIDCore_,
 
 ## Quick Example
 ```swift
+import ATIdentityTools
+
 do {
     var resolver = IdentityResolver(
         handleOptions: HandleResolverOptions(timeout: 3),
@@ -55,11 +57,10 @@ do {
 
     print("Handle: \(identity.handle)")
     print("DID: \(identity.did)")
-    print("PDS: \(identity.pds)")
+    print("PDS: \(identity.pds.absoluteString)")
 } catch {
     print(error)
 }
-
 ```
 
 ## Installation
