@@ -238,7 +238,7 @@ public enum VerifiedIdentityError: Error, Sendable, Equatable, LocalizedError, C
 }
 
 /// Errors that can occur with respect to timeouts.
-public enum TimeoutError: Error, LocalizedError, CustomStringConvertible {
+public enum TimeoutError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The request has timed out.
     case timeout
