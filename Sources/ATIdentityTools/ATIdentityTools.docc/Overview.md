@@ -77,7 +77,6 @@ ATIdentityTools is fully open source under the [Apache 2.0 license](https://gith
 - ``CacheFreshness``
 - ``CacheResult``
 - ``MemoryCache``
-- ``MemoryCache/CacheValue``
 
 ### Utilities
 
