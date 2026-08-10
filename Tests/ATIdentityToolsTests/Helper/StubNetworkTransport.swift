@@ -1,3 +1,10 @@
+//
+//  StubNetworkTransport.swift
+//  ATIdentityTools
+//
+//  Created by Christopher Jr Riley on 2026-07-27.
+//
+
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
