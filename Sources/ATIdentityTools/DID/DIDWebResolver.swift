@@ -60,9 +60,11 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
     /// - Throws: A DID validation, AT Protocol policy, timeout, URL loading, or HTTP status error.
     public func resolveRawDIDDocument(did: String) async throws -> String {
         let identifier = try DIDWebIdentifier(did)
+
         if did.split(separator: ":", omittingEmptySubsequences: false).count > 3 {
             throw ATIdentityToolsError.unsupportedDIDWebPath(did: did)
         }
+
         guard DIDWebIdentifier.isValidForATProtocol(did) else {
             throw ATIdentityToolsError.unsupportedDIDWebPort(did: did)
         }
