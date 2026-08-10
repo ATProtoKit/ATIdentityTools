@@ -2,8 +2,8 @@
 
 @Metadata {
     @PageImage(
-        purpose: icon, 
-        source: "atidentitytools_icon", 
+        purpose: icon,
+        source: "atidentitytools_icon",
         alt: "A technology icon representing the ATIdentityTools framework.")
     @PageColor(blue)
 }
