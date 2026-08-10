@@ -40,6 +40,18 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
         )
     }
 
+    /// Initializes a new instance of `DIDWebResolver` with a custom transport.
+    ///
+    /// - Parameters:
+    ///   - timeout: The time the request can take before it times out, in seconds.
+    ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional.
+    ///   - networkTransport: The transport used to perform HTTP requests.
+    internal init(timeout: Int, didCache: DIDCache? = nil, networkTransport: NetworkTransport) {
+        self.timeout = timeout
+        self.didCache = didCache
+        self.networkTransport = networkTransport
+    }
+
     /// Retrieves a raw AT Protocol-compatible `did:web` document.
     ///
     /// - Parameter did: The `did:web` value to resolve.
@@ -90,17 +102,5 @@ public struct DIDWebResolver: DIDDocumentResolverProtocol, Sendable {
                     )
             }
         }
-    }
-
-    /// Initializes a new instance of `DIDWebResolver` with a custom transport.
-    ///
-    /// - Parameters:
-    ///   - timeout: The time the request can take before it times out, in seconds.
-    ///   - didCache: A cache related to decentralized identifiers (DIDs). Optional.
-    ///   - networkTransport: The transport used to perform HTTP requests.
-    internal init(timeout: Int, didCache: DIDCache? = nil, networkTransport: NetworkTransport) {
-        self.timeout = timeout
-        self.didCache = didCache
-        self.networkTransport = networkTransport
     }
 }
