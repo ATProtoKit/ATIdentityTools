@@ -23,8 +23,8 @@ public struct `DID Resolver` {
         let webDocument = await fixture.webServer.getById(fixture.webDID)
         let plcDocument = try await resolver.resolve(did: fixture.plcDID)
 
-        #expect(webDocument?.id == fixture.webDID)
-        #expect(plcDocument.id == fixture.plcDID)
+        #expect(webDocument?.id.description == fixture.webDID)
+        #expect(plcDocument.id.description == fixture.plcDID)
     }
 
     @Test

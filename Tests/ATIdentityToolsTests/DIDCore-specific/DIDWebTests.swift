@@ -42,6 +42,8 @@ public struct `did:web` {
             if let identifier = components.last {
                 let convertedURL = try DIDWebIdentifier.convertDIDWebToURL(identifier: String(identifier))
                 #expect(convertedURL.absoluteString == url)
+                let convertedDID = DIDWebIdentifier.convertURLToDIDWeb(url: convertedURL)
+                #expect(convertedDID == did)
             }
         }
 
