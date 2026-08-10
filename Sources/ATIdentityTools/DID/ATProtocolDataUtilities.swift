@@ -17,8 +17,8 @@ public enum ATProtocolDataUtilities {
     /// - Parameter didDocument: The DID Document.
     /// - Returns: The `did:key`.
     ///
-    /// - Throws: `ATProtoDocumentError.signingKeyNotFound` when no AT Protocol signing method exists,
-    /// or a key parsing error when the verification material is malformed.
+    /// - Throws: `ATProtoDocumentError.signingKeyNotFound` if no AT Protocol signing method exists,
+    /// or a key parsing error if the verification material is malformed.
     public static func getDIDKey(didDocument: DIDDocument) throws -> String {
         guard let signingKey = didDocument.atProtocolVerificationMethod,
               let multibasePublicKey = signingKey.multibasePublicKey else {

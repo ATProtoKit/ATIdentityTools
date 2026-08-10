@@ -17,7 +17,7 @@ public protocol DIDDocumentResolverProtocol: Sendable {
 
     /// Retrieves the raw DID Document JSON.
     ///
-    /// - Parameter did: The decentralized identifier (DID) attached to the DID Document.
+    /// - Parameter did: The DID attached to the DID Document.
     /// - Returns: A raw JSON object, containing the DID Document.
     ///
     /// - Throws: An error if the resolution fails.
@@ -31,7 +31,7 @@ extension DIDDocumentResolverProtocol {
     ///
     /// - Parameters:
     ///   - didDocumentJSON: The raw DID document JSON.
-    ///   - did: The decentralized identifier (DID) requested from the resolver.
+    ///   - did: The DID requested from the resolver.
     /// - Returns: The decoded, identifier-matched, W3C-compliant DID document.
     ///
     /// - Throws: A decoding, identifier mismatch, or DID document validation error.
@@ -56,7 +56,7 @@ extension DIDDocumentResolverProtocol {
 
     /// Resolves and validates a DID document without reading or writing a cache.
     ///
-    /// - Parameter did: The decentralized identifier (DID) to resolve.
+    /// - Parameter did: DID to resolve.
     /// - Returns: The decoded and validated DID document.
     ///
     /// - Throws: A resolution, decoding, or validation error.
@@ -67,7 +67,7 @@ extension DIDDocumentResolverProtocol {
 
     /// Resolves a DID document from the network and replaces its cached entry.
     ///
-    /// - Parameter did: The decentralized identifier (DID) to refresh.
+    /// - Parameter did: DID to refresh.
     /// - Returns: The refreshed DID document.
     ///
     /// - Throws: A resolution, decoding, validation, or cache error.
@@ -86,8 +86,8 @@ extension DIDDocumentResolverProtocol {
     /// than waiting for a refresh and then receiving the old value.
     ///
     /// - Parameters:
-    ///   - did: The decentralized identifier (DID) to resolve.
-    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    ///   - did: The DID to resolve.
+    ///   - forceRefresh: Determines whether to bypass a cached value. Defaults to `false`.
     /// - Returns: The resolved and validated DID document.
     ///
     /// - Throws: A resolution, decoding, validation, or cache error.
@@ -119,8 +119,8 @@ extension DIDDocumentResolverProtocol {
     /// Resolves the AT Protocol metadata from a DID document.
     ///
     /// - Parameters:
-    ///   - did: The decentralized identifier (DID) to resolve.
-    ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
+    ///   - did: The DID to resolve.
+    ///   - forceRefresh: Determines whether to bypass a cached value. Defaults to `false`.
     /// - Returns: The complete AT Protocol identity data.
     ///
     /// - Throws: A resolution, validation, or parsing error.
@@ -136,7 +136,7 @@ extension DIDDocumentResolverProtocol {
     /// Resolves the `did:key` signing key for a DID.
     ///
     /// - Parameters:
-    ///   - did: The decentralized identifier (DID).
+    ///   - did: The DID.
     ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
     /// - Returns: The signing key.
     ///
@@ -155,14 +155,14 @@ extension DIDDocumentResolverProtocol {
         }
     }
 
-    /// Determines whether a signature is valid for a DID.
+    /// Determines whether a signature is valid for a Decentralized Identifier (DID).
     ///
     /// - Parameters:
-    ///   - did: The decentralized identifier (DID).
+    ///   - did: The DID.
     ///   - data: The original signed data.
     ///   - signature: The signature to verify.
     ///   - forceRefresh: Whether to bypass a cached value. Defaults to `false`.
-    /// - Returns: `true` when the signature is valid.
+    /// - Returns: `true` if the signature is valid, or `false` if not.
     ///
     /// - Throws: A resolution, parsing, or cryptographic verification error.
     public mutating func isSignatureValid(
