@@ -2,6 +2,8 @@
 //  DIDVerificationMethod.swift
 //  DIDCore
 //
+//  Created by Christopher Jr Riley on 2026-06-29.
+//
 
 import Foundation
 

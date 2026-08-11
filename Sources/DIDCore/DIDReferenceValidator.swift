@@ -2,6 +2,8 @@
 //  DIDReferenceValidator.swift
 //  DIDCore
 //
+//  Created by Christopher Jr Riley on 2026-06-27.
+//
 
 import Foundation
 
