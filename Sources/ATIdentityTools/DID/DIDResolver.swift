@@ -11,21 +11,43 @@ import DIDCore
 import FoundationNetworking
 #endif
 
-/// A structure for resolving decentralized identifiers (DIDs).
+/// Resolves AT Protocol decentralized identifiers (DIDs) to DID documents.
+///
+/// The resolver parses each DID and delegates `did:plc` values to a PLC directory
+/// resolver and `did:web` values to a web resolver. The operations inherited from
+/// ``DIDDocumentResolverProtocol`` decode and validate returned documents and can
+/// cache them. Other DID methods are unsupported.
+///
+/// ## Example
+///
+/// ```swift
+/// var resolver = DIDResolver(
+///     options: DIDResolverOptions(didCache: MemoryCache())
+/// )
+/// let document = try await resolver.resolve(
+///     did: "did:plc:abcdefghijklmnopqrstuvwx"
+/// )
+/// 
+/// print(document.id)
+/// ```
 public struct DIDResolver: DIDDocumentResolverProtocol, Sendable {
 
     /// The resolver used for each supported AT Protocol DID method.
     private let methods: [DIDMethod: DIDDocumentResolverProtocol]
 
-    /// A cache for decentralized identifier (DID) documents. Optional.
+    /// The cache used by decoded DID document resolution. Optional.
+    ///
+    /// Raw document resolution bypasses this cache. The protocol extension consults
+    /// it from ``DIDDocumentResolverProtocol/resolve(did:forceRefresh:)`` and updates
+    /// it after successful resolution and validation.
     public var didCache: DIDCache?
 
-    /// Initializes a new instance of `DIDResolver`.
+    /// Creates an instance of `DIDResolver`.
     ///
     /// - Parameters:
-    ///   - options: A list of options for resolving decentralized identifiers (DIDs). Optional.
-    ///   Defaults to `nil`.
-    ///   - urlSession: The URL session instances used for requests. Defaults to `.shared`.
+    ///   - options: The timeout, PLC directory, and cache configuration. Optional.
+    ///     Defaults to `nil`.
+    ///   - urlSession: The URL session used for DID document requests. Defaults to `.shared`.
     public init(options: DIDResolverOptions? = nil, urlSession: URLSession = .shared) {
         self.init(
             options: options,
@@ -58,12 +80,17 @@ public struct DIDResolver: DIDDocumentResolverProtocol, Sendable {
         ]
     }
 
-    /// Routes a DID to its supported AT Protocol method resolver.
+    /// Fetches the raw DID document using the resolver for the DID's method.
+    ///
+    /// This method does not decode, validate, or cache the response. Call
+    /// ``DIDDocumentResolverProtocol/resolve(did:forceRefresh:)`` for a validated,
+    /// cache-aware `DIDDocument`.
     ///
     /// - Parameter did: The decentralized identifier (DID) to resolve.
     /// - Returns: The raw DID document JSON.
     ///
-    /// - Throws: A malformed or unsupported DID error, or an error from the selected method resolver.
+    /// - Throws: An error if `did` is malformed, its method is unsupported, or the
+    ///   selected method resolver cannot retrieve its document.
     public func resolveRawDIDDocument(did: String) async throws -> String {
         let parsedDID = try DID(did)
         let didMethod = parsedDID.method

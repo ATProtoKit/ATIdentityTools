@@ -12,7 +12,32 @@ import FoundationNetworking
 #endif
 @preconcurrency import AsyncDNSResolver
 
-/// An actor for resolving handles.
+/// Resolves AT Protocol handles to decentralized identifiers (DIDs).
+///
+/// A resolver normalizes each handle before attempting the AT Protocol discovery
+/// mechanisms in this order: the `_atproto` DNS TXT record, the HTTPS well-known
+/// endpoint, and configured backup nameservers. A result establishes only the
+/// handle-to-DID direction of an identity relationship. Use ``IdentityResolver``
+/// when the DID document's reverse handle claim and AT Protocol services must also
+/// be verified.
+///
+/// The actor serializes access to resolved backup nameserver addresses. It does not
+/// cache handle-to-DID results.
+///
+/// ## Example
+///
+/// ```swift
+/// let resolver = HandleResolver(
+///     options: HandleResolverOptions(
+///         timeout: 5,
+///         backupNameservers: ["1.1.1.1"]
+///     )
+/// )
+///
+/// if let did = try await resolver.resolve(handle: "lucy.example.com") {
+///     print(did)
+/// }
+/// ```
 public actor HandleResolver: Sendable {
 
     /// The DNS subdomain used for handle-based discovery in the AT Protocol.
@@ -25,13 +50,17 @@ public actor HandleResolver: Sendable {
     /// The value will always be `"did="`.
     public static let prefix: String = "did="
 
-    /// The amount of time (in seconds) allowed for the request to run before it times out.
+    /// The maximum duration, in seconds, allowed for an individual lookup.
     public let timeout: Int
 
-    /// An array of backup nameservers. Optioinal.
+    /// The backup nameserver host names or IP addresses used after the primary DNS
+    /// and HTTPS strategies fail. Optional.
     public let backupNameservers: [String]?
 
-    /// An array of IP addresses for the backup nameservers. Optional. Defaults to an empty array.
+    /// The resolved IP addresses of the configured backup nameservers. Optional. Defaults to an empty array.
+    ///
+    /// The resolver populates this value lazily the first time it performs a backup
+    /// DNS lookup and reuses the addresses for subsequent lookups.
     public var backupNameserverIPs: [String]? = []
 
     /// A type alias that performs a DNS TXT lookup for the given name using a timeout and
@@ -108,9 +137,9 @@ public actor HandleResolver: Sendable {
         return addresses
     }
 
-    /// Initializes an instance of `HandleResolver`.
+    /// Creates an instance of `HandleResolver`.
     ///
-    /// - Parameter options: A list of options for resolving handles. Optional. Defaults to `nil`.
+    /// - Parameter options: The handle resolution configuration. Optional. Defaults to `nil`.
     public init(options: HandleResolverOptions? = nil) {
         self.init(
             options: options,
@@ -205,13 +234,21 @@ public actor HandleResolver: Sendable {
         return normalized
     }
 
-    /// Resolves a handle to get a DID Document.
+    /// Resolves an AT Protocol handle to a decentralized identifier (DID).
     ///
-    /// - Parameter handle: The handle (domain) to resolve.
-    /// - Returns: The resolved Decentralized Identifier (DID), or `nil` if not found.
+    /// The resolver normalizes `handle`, then tries primary DNS, HTTPS, and backup
+    /// DNS in order. A valid result must be an AT Protocol-compatible `did:plc` or
+    /// `did:web` value. Operational failures from one strategy do not prevent later
+    /// strategies from running.
     ///
-    /// - Throws: A handle validation error, conflicting DNS record error, or an aggregate resolution
-    /// error containing the failed methods.
+    /// - Parameter handle: The domain handle to resolve.
+    /// - Returns: The resolved DID, or `nil` if every available strategy completes
+    ///   successfully without finding one.
+    ///
+    /// - Throws: ``HandleResolverError/invalidHandle(handle:)`` if `handle` is invalid,
+    ///   ``HandleResolverError/conflictingDNSRecords(handle:)`` if primary DNS publishes
+    ///   conflicting DIDs, or ``HandleResolverError/resolutionFailed(handle:failures:)``
+    ///   when one or more strategies fail and no later strategy resolves the handle.
     public func resolve(handle: String) async throws -> String? {
         let normalizedHandle = try Self.normalize(handle: handle)
         var failures: [HandleResolutionFailure] = []
@@ -262,10 +299,11 @@ public actor HandleResolver: Sendable {
         return nil
     }
 
-    /// Resolves the DNS with a handle to get the DID Document.
+    /// Resolves a handle through its `_atproto` DNS TXT records.
     ///
     /// - Parameter handle: The handle to resolve.
-    /// - Returns: The DID Document, or `nil` if it can't find a valid one.
+    /// - Returns: The single valid AT Protocol DID in the TXT records, or `nil` when
+    ///   no record contains one.
     ///
     /// - Throws: A handle validation, DNS lookup, or conflicting DNS record error.
     public func resolveDNS(for handle: String) async throws -> String? {
@@ -274,10 +312,14 @@ public actor HandleResolver: Sendable {
         return try Self.parseDNSResult(records: chunkedResults, handle: normalizedHandle)
     }
 
-    /// Fetches the DID document from the given handle using HTTP.
+    /// Resolves a handle through its HTTPS well-known endpoint.
+    ///
+    /// The request targets `https://<handle>/.well-known/atproto-did` and accepts a
+    /// plain-text AT Protocol decentralized identifier (DID). An HTTP `404` is treated as no result.
     ///
     /// - Parameter handle: The handle to resolve.
-    /// - Returns: The DID Document, or `nil` if there is no valid document.
+    /// - Returns: The valid AT Protocol DID in the response body, or `nil` for a
+    ///   missing endpoint or invalid response body.
     ///
     /// - Throws: An error if the URL is poorly constructed, or if the resolution fails.
     public func resolveHTTP(for handle: String) async throws -> String? {
@@ -317,10 +359,11 @@ public actor HandleResolver: Sendable {
         }
     }
 
-    /// Resolves a handle using a backup DNS server.
+    /// Resolves a handle through the configured backup nameservers.
     ///
     /// - Parameter handle: The handle to resolve.
-    /// - Returns: A DID Document, or `nil` (if it can't find a valid one).
+    /// - Returns: The single valid AT Protocol decentralized identifier (DID) in the TXT records, or `nil` when
+    ///   no backup nameservers are configured or no record contains one.
     ///
     /// - Throws: A handle validation, timeout, DNS lookup, nameserver lookup, or conflicting DNS
     /// record error.
@@ -352,8 +395,11 @@ public actor HandleResolver: Sendable {
     /// - Parameters:
     ///   - records: An array of TXT records.
     ///   - handle: The handle whose records were queried. Defaults to `"unknown"`.
-    /// - Returns: A valid TXT record, which contains a decentralized identifier (DID), or `nil`
-    /// (if there is none).
+    /// - Returns: The single distinct AT Protocol decentralized identifier (DID), or `nil` if none of the records
+    ///   contains one. Duplicate records for the same DID are accepted.
+    ///
+    /// - Throws: ``HandleResolverError/conflictingDNSRecords(handle:)`` if the records
+    ///   contain more than one distinct valid DID.
     public nonisolated static func parseDNSResult(
         records: [String],
         handle: String = "unknown"
@@ -378,10 +424,10 @@ public actor HandleResolver: Sendable {
         return result
     }
 
-    /// Gets or resolves the IP addresses for the backup nameservers.
+    /// Returns cached IP addresses or resolves the configured backup nameservers.
     ///
-    /// - Returns: An array of IP addresses for backup nameservers, or `nil` if no backup nameservers can
-    /// be found.
+    /// - Returns: The unique, sorted IP addresses, or `nil` if no backup
+    ///   nameservers are configured.
     ///
     /// - Throws: `HandleResolverError.backupNameserverResolutionFailed` when configured nameservers
     /// exist but none can be resolved.

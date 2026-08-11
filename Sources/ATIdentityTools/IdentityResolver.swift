@@ -8,7 +8,33 @@
 import Foundation
 import DIDCore
 
-/// Resolves and verifies both directions of an AT Protocol identity relationship.
+/// Resolves and verifies an AT Protocol identity from a handle.
+///
+/// Verification begins with forward handle resolution, then resolves the resulting
+/// DID document and requires all of the following:
+///
+/// - The document identifier exactly matches the resolved DID.
+/// - An `alsoKnownAs` entry exactly claims the normalized handle as an `at://` URI.
+/// - The document contains a valid AT Protocol signing key.
+/// - The document advertises an HTTPS root URL for its Personal Data Server (PDS).
+///
+/// This bidirectional check prevents a handle's discovery record alone from being
+/// treated as proof that the DID controls the handle.
+///
+/// ## Example
+///
+/// ```swift
+/// var resolver = IdentityResolver(
+///     handleOptions: HandleResolverOptions(timeout: 5),
+///     didOptions: DIDResolverOptions(didCache: MemoryCache())
+/// )
+/// let identity = try await resolver.resolveVerifiedIdentity(
+///     handle: "lucy.example.com"
+/// )
+/// 
+/// print(identity.did)
+/// print(identity.pds)
+/// ```
 public struct IdentityResolver: Sendable {
 
     /// The handle resolver used for forward resolution.
@@ -20,8 +46,9 @@ public struct IdentityResolver: Sendable {
     /// Creates an instance of `IdentityResolver`.
     ///
     /// - Parameters:
-    ///   - handleOptions: Handle resolution options. Optional. Defaults to `nil`.
-    ///   - didOptions: Decentralized Identifier (DID) resolution options. Optional. Defaults to `nil`.
+    ///   - handleOptions: The handle-resolution configuration. Optional. Defaults to `nil`.
+    ///   - didOptions: The decentralized identifier (DID) resolution and cache configuration. Optional.
+    /// Defaults to `nil`.
     public init(
         handleOptions: HandleResolverOptions? = nil,
         didOptions: DIDResolverOptions? = nil
@@ -40,16 +67,17 @@ public struct IdentityResolver: Sendable {
         self.didResolver = didResolver
     }
 
-    /// Resolves a handle and verifies the corresponding DID document's reverse claim and AT Protocol data.
+    /// Resolves a handle and verifies its corresponding DID document.
     ///
     /// - Parameters:
-    ///   - handle: The user-entered handle.
-    ///   - forceRefresh: Whether to bypass the DID document cache. Defaults to `false`.
-    /// - Returns: The normalized handle, Decentralized Identifier (DID), and validated
-    /// Personal Data Server (PDS) URL.
+    ///   - handle: The domain handle to normalize, resolve, and verify.
+    ///   - forceRefresh: Whether to bypass a cached DID document. Defaults to `false`.
+    /// - Returns: A verified identity containing the normalized handle, resolved DID,
+    ///   and validated PDS URL.
     ///
-    /// - Throws: A handle, Decentralized Identifier (DID) resolution, DID document, or
-    /// `VerifiedIdentityError` validation error.
+    /// - Throws: An error if handle or DID resolution fails, the DID document is
+    ///   invalid, the reverse handle claim does not match, the signing key is invalid,
+    ///   or the PDS endpoint is missing or unsafe.
     public mutating func resolveVerifiedIdentity(
         handle: String,
         forceRefresh: Bool = false

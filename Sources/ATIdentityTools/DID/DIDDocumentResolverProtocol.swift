@@ -9,25 +9,51 @@ import Foundation
 import ATCryptography
 import DIDCore
 
-/// A protocol used for resolving DID Documents.
+/// Defines a source of raw DID documents and provides validated, cache-aware resolution.
+///
+/// Conforming types implement ``resolveRawDIDDocument(did:)`` for their retrieval
+/// mechanism and expose a mutable cache. The extension builds on that primitive to
+/// decode W3C DID documents, ensure that the returned document identifier matches
+/// the requested decentralized identifier (DID), enforce W3C structural requirements, and manage
+/// cache freshness.
+///
+/// ## Example
+///
+/// Generic code can use the validated resolution operations with every conforming
+/// resolver:
+///
+/// ```swift
+/// func loadDocument<Resolver: DIDDocumentResolverProtocol>(
+///     using resolver: inout Resolver,
+///     did: String
+/// ) async throws -> DIDDocument {
+///     return try await resolver.resolve(did: did)
+/// }
+/// ```
 public protocol DIDDocumentResolverProtocol: Sendable {
 
-    /// A cache related to decentralized identifiers (DIDs).
+    /// The cache used for decoded and validated DID documents. Optional.
+    ///
+    /// Set this property to `nil` to disable caching. Raw document resolution never
+    /// reads or writes the cache.
     var didCache: DIDCache? { get set }
 
-    /// Retrieves the raw DID Document JSON.
+    /// Retrieves the raw JSON representation of a DID document.
     ///
-    /// - Parameter did: The DID attached to the DID Document.
-    /// - Returns: A raw JSON object, containing the DID Document.
+    /// Implementations should retrieve only the requested DID. Decoding, identifier
+    /// matching, W3C validation, and caching are performed by the extension methods.
     ///
-    /// - Throws: An error if the resolution fails.
+    /// - Parameter did: The decentralized identifier (DID) to resolve.
+    /// - Returns: The raw DID document JSON.
+    ///
+    /// - Throws: An error if the DID is invalid, unsupported, missing, or cannot be retrieved.
     func resolveRawDIDDocument(did: String) async throws -> String
 
 }
 
 extension DIDDocumentResolverProtocol {
 
-    /// Decodes and validates a raw DID document.
+    /// Decodes a raw DID document and validates it for the requested DID.
     ///
     /// - Parameters:
     ///   - didDocumentJSON: The raw DID document JSON.
@@ -65,7 +91,10 @@ extension DIDDocumentResolverProtocol {
         return try await self.validateDIDDocument(rawJSON, did: did)
     }
 
-    /// Resolves a DID document from the network and replaces its cached entry.
+    /// Resolves a DID document without reading the cache, then stores the result.
+    ///
+    /// If caching is disabled, this method still performs uncached resolution and
+    /// validation. A failed resolution leaves an existing cached value unchanged.
     ///
     /// - Parameter did: DID to refresh.
     /// - Returns: The refreshed DID document.
@@ -80,10 +109,12 @@ extension DIDDocumentResolverProtocol {
         return document
     }
 
-    /// Resolves a DID document, using a cached value when permitted.
+    /// Resolves and validates a DID document, using its cached value when permitted.
     ///
-    /// A stale entry is refreshed before this method returns, so callers receive the new document rather
-    /// than waiting for a refresh and then receiving the old value.
+    /// A fresh entry is returned immediately. Stale and expired entries are resolved
+    /// again before this method returns. Passing `true` for `forceRefresh` bypasses
+    /// the cache lookup. When resolution reports that the DID was not found, the
+    /// resolver removes its cached entry.
     ///
     /// - Parameters:
     ///   - did: The DID to resolve.
@@ -116,12 +147,13 @@ extension DIDDocumentResolverProtocol {
         }
     }
 
-    /// Resolves the AT Protocol metadata from a DID document.
+    /// Resolves the AT Protocol identity metadata in a DID document.
     ///
     /// - Parameters:
     ///   - did: The DID to resolve.
     ///   - forceRefresh: Determines whether to bypass a cached value. Defaults to `false`.
-    /// - Returns: The complete AT Protocol identity data.
+    /// - Returns: The DID, signing key, handle, and Personal Data Server (PDS)
+    ///   endpoint parsed from the validated document.
     ///
     /// - Throws: A resolution, validation, or parsing error.
     public mutating func resolveATProtocolData(
@@ -133,7 +165,11 @@ extension DIDDocumentResolverProtocol {
         return try ATProtocolDataUtilities.parseToATProtoDocument(didDocument: didDocument)
     }
 
-    /// Resolves the `did:key` signing key for a DID.
+    /// Resolves the signing key for a DID.
+    ///
+    /// A `did:key` value is already a self-contained signing key and is returned
+    /// unchanged. Other DID methods are resolved to a document, from which the AT
+    /// Protocol verification method is extracted.
     ///
     /// - Parameters:
     ///   - did: The DID.
@@ -155,7 +191,7 @@ extension DIDDocumentResolverProtocol {
         }
     }
 
-    /// Determines whether a signature is valid for a Decentralized Identifier (DID).
+    /// Verifies a signature using the signing key associated with a DID.
     ///
     /// - Parameters:
     ///   - did: The DID.

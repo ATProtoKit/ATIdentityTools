@@ -86,19 +86,42 @@ public struct DIDResolverOptions: Sendable {
     }
 }
 
-/// A verified AT Protocol identity.
+/// The verified relationship between an AT Protocol handle and a decentralized identifier (DID).
+///
+/// ``IdentityResolver`` creates this value only after forward handle resolution and
+/// DID document validation agree, and after validating the document's AT Protocol
+/// signing key and Personal Data Server (PDS) service. The PDS value is guaranteed
+/// to be a credential-free HTTPS root URL without a path, query, or fragment.
+///
+/// ## Example
+///
+/// ```swift
+/// var resolver = IdentityResolver()
+/// let identity = try await resolver.resolveVerifiedIdentity(
+///     handle: "alice.example.com"
+/// )
+///
+/// print("Handle: \(identity.handle)")
+/// print("DID: \(identity.did)")
+/// print("PDS: \(identity.pds.absoluteString)")
+/// ```
 public struct VerifiedIdentity: Sendable, Equatable {
 
-    /// The normalized handle.
+    /// The lowercase, normalized domain handle claimed by the DID document.
     public let handle: String
 
-    /// The decentralized identifier (DID).
+    /// The decentralized identifier (DID) discovered from the handle and matched to
+    /// the DID document identifier.
     public let did: String
 
-    /// The validated Personal Data Server (PDS) URL.
+    /// The validated root URL of the identity's Personal Data Server (PDS).
     public let pds: URL
 
-    /// Initializes an instance of `VerifiedIdentity`.
+    /// Creates an instance of `VerifiedIdentity`.
+    ///
+    /// This initializer stores its arguments without performing resolution or
+    /// validation. Use ``IdentityResolver/resolveVerifiedIdentity(handle:forceRefresh:)``
+    /// when the values come from an untrusted source.
     ///
     /// - Parameters:
     ///   - handle: The normalized handle.
