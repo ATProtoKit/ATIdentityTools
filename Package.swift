@@ -22,7 +22,7 @@ let package = Package(
             targets: ["DIDCore"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ATProtoKit/ATCommonTools.git", .upToNextMajor(from: "0.0.1")),
+        // .package(url: "https://github.com/ATProtoKit/ATCommonTools.git", .upToNextMajor(from: "0.0.1")),
         .package(url: "https://github.com/ATProtoKit/ATCryptography.git", from: "0.1.0"),
         .package(url: "https://github.com/apple/swift-async-dns-resolver", .upToNextMajor(from: "0.1.0")),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin.git", from: "1.4.0"),
@@ -34,8 +34,8 @@ let package = Package(
             name: "ATIdentityTools",
             dependencies: [
                 "DIDCore",
-                .product(name: "ATCommonTools", package: "atcommontools"),
-                .product(name: "ATCommonWeb", package: "atcommontools"),
+                // .product(name: "ATCommonTools", package: "atcommontools"),
+                // .product(name: "ATCommonWeb", package: "atcommontools"),
                 .product(name: "ATCryptography", package: "atcryptography"),
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver")
             ],
