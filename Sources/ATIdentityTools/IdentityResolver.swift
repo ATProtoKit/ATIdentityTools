@@ -13,7 +13,7 @@ import DIDCore
 /// Verification begins with forward handle resolution, then resolves the resulting
 /// DID document and requires all of the following:
 ///
-/// - The document identifier exactly matches the resolved DID.
+/// - The document identifier exactly matches the resolved decentralized identifier (DID).
 /// - An `alsoKnownAs` entry exactly claims the normalized handle as an `at://` URI.
 /// - The document contains a valid AT Protocol signing key.
 /// - The document advertises an HTTPS root URL for its Personal Data Server (PDS).
@@ -72,8 +72,8 @@ public struct IdentityResolver: Sendable {
     /// - Parameters:
     ///   - handle: The domain handle to normalize, resolve, and verify.
     ///   - forceRefresh: Whether to bypass a cached DID document. Defaults to `false`.
-    /// - Returns: A verified identity containing the normalized handle, resolved DID,
-    ///   and validated PDS URL.
+    /// - Returns: A verified identity containing the normalized handle, resolved
+    /// decentralized identifier (DID), and validated PDS URL.
     ///
     /// - Throws: An error if handle or DID resolution fails, the DID document is
     ///   invalid, the reverse handle claim does not match, the signing key is invalid,
