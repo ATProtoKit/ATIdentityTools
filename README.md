@@ -71,7 +71,7 @@ You can use the Swift Package Manager to download and import the library into yo
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ATProtoKit/ATIdentityTools.git", from: "0.1.0")
+    .package(url: "https://github.com/ATProtoKit/ATIdentityTools.git", from: "0.2.0")
 ]
 ```
 
