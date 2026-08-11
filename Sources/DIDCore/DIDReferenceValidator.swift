@@ -11,7 +11,8 @@ public enum DIDReferenceValidator {
     /// Determines whether a value is an absolute DID reference.
     ///
     /// - Parameter value: The value to inspect.
-    /// - Returns: `true` when the value contains a valid DID followed by one valid, nonempty fragment.
+    /// - Returns: `true` if the value contains a valid DID followed by one valid, nonempty fragment,
+    /// or `false` if it doesn't.
     public static func isValidAbsolute(_ value: String) -> Bool {
         guard let components = Self.components(of: value),
               (try? DID(components.did)) != nil else {
@@ -24,7 +25,7 @@ public enum DIDReferenceValidator {
     ///
     /// - Parameter value: The value to inspect.
     /// - Returns: `true` if the value contains an AT Protocol-compatible DID followed by one valid,
-    /// nonempty fragment.
+    /// nonempty fragment, or `false` if it doesn't.
     public static func isValidATProtocolAbsolute(_ value: String) -> Bool {
         guard let components = Self.components(of: value),
               DID.isValidForATProtocol(components.did) else {

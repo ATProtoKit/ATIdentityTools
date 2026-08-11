@@ -33,7 +33,7 @@ public struct DID: DIDProtocol {
     /// The maximum length of the decentralized identifier (DID).
     public static let maxCount = 2_048
 
-    /// Initializes a `DID` object by passing the raw string.
+    /// Creates an instance of `DID`.
     ///
     /// - Parameter didString: The raw decentralized identifier (DID) string.
     public init(_ didString: String) throws {
@@ -55,21 +55,11 @@ public struct DID: DIDProtocol {
         self.identifier = String(components[2])
     }
 
-    /// Decodes a DID from its string representation.
-    ///
-    /// - Parameter decoder: The decoder that contains the DID string.
-    ///
-    /// - Throws: A decoding or DID validation error.
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         self = try DID(container.decode(String.self))
     }
 
-    /// Encodes the DID as its string representation.
-    ///
-    /// - Parameter encoder: The encoder that receives the DID string.
-    ///
-    /// - Throws: An encoding error from the supplied encoder.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(description)
@@ -78,7 +68,7 @@ public struct DID: DIDProtocol {
     /// Determines whether a decentralized identifier (DID) is supported by AT Protocol identity resolution.
     ///
     /// - Parameter did: The DID to inspect.
-    /// - Returns: `true` when the DID is a valid `did:plc` or AT Protocol-compatible `did:web` value.
+    /// - Returns: `true` when the DID is a valid `did:plc` or AT Protocol-compatible `did:web` value, `false` if not.
     public static func isValidForATProtocol(_ did: String) -> Bool {
         if did.hasPrefix("did:plc:") {
             return DIDPLCIdentifier.isValid(did)
@@ -93,7 +83,7 @@ public struct DID: DIDProtocol {
     ///
     /// An audience identifier with respect to an AT Protocol-specific decentralized identifier must have
     /// the form:
-    /// - A valid AT Protocol-specific DID (`did:plc` or `did:web`),
+    /// - A valid AT Protocol-specific decentralized identifier (DID) (`did:plc` or `did:web`),
     /// - Followed by a single `#` character,
     /// - Followed by a RFC 3986-validated URI fragment.
     ///

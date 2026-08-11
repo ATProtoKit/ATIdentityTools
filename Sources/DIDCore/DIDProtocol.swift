@@ -126,8 +126,8 @@ extension DIDProtocol {
 
     /// Determines whether the decentralized identifier (DID) is valid for the conforming type.
     ///
-    /// - Parameter did: The decentralized identifier (DID) as a string.
-    /// - Returns: `true` when the DID is valid for the conforming type.
+    /// - Parameter did: The DID as a string.
+    /// - Returns: `true` if the DID is valid for the conforming type, or `false` if not.
     public static func isValid(_ did: String) -> Bool {
         return (try? Self.validate(did: did)) != nil
     }
@@ -135,7 +135,7 @@ extension DIDProtocol {
     /// Determines whether a Unicode scalar is an ASCII hexadecimal digit.
     ///
     /// - Parameter scalar: The scalar to inspect.
-    /// - Returns: `true` when the scalar is an ASCII hexadecimal digit.
+    /// - Returns: `true` if the scalar is an ASCII hexadecimal digit, or `false` if not.
     private static func isHexadecimalDigit(_ scalar: UnicodeScalar) -> Bool {
         let value = scalar.value
         return (48...57).contains(value) ||

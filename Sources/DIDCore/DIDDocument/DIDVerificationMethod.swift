@@ -19,10 +19,10 @@ extension DIDDocument {
         /// One or more controllers for this verification method.
         public let controller: DIDController
 
-        /// Optional. A public key represented as string-valued JSON Web Key members.
+        /// A public key represented as string-valued JSON Web Key members. Optional.
         public let jwkPublicKey: [String: String]?
 
-        /// Optional. A multibase-encoded public key.
+        /// A multibase-encoded public key. Optional.
         public let multibasePublicKey: String?
 
         /// Creates a DID verification method.
@@ -31,8 +31,8 @@ extension DIDDocument {
         ///   - id: The absolute or document-relative verification method identifier.
         ///   - type: The verification material type.
         ///   - controller: One or more controllers for this verification method.
-        ///   - jwkPublicKey: Optional. String-valued JSON Web Key members. Defaults to `nil`.
-        ///   - multibasePublicKey: Optional. A multibase-encoded public key. Defaults to `nil`.
+        ///   - jwkPublicKey: String-valued JSON Web Key members. Optional. Defaults to `nil`.
+        ///   - multibasePublicKey: A multibase-encoded public key. Optional. Defaults to `nil`.
         public init(
             id: DIDService.DIDRelativeURI,
             type: String,
@@ -47,7 +47,6 @@ extension DIDDocument {
             self.multibasePublicKey = multibasePublicKey
         }
 
-        /// Maps Swift property names to DID verification method JSON keys.
         private enum CodingKeys: String, CodingKey {
             case id
             case type
@@ -66,11 +65,6 @@ extension DIDDocument {
         /// An inline verification method.
         case method(DIDVerificationMethod)
 
-        /// Decodes a reference or inline verification method.
-        ///
-        /// - Parameter decoder: The decoder that contains the authentication relationship.
-        ///
-        /// - Throws: A decoding or DID-relative URI validation error.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let value = try? container.decode(String.self) {
@@ -80,11 +74,6 @@ extension DIDDocument {
             }
         }
 
-        /// Encodes the authentication relationship.
-        ///
-        /// - Parameter encoder: The encoder that receives the relationship.
-        ///
-        /// - Throws: An encoding error from the supplied encoder.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {
@@ -105,11 +94,14 @@ extension DIDDocument {
         /// An inline verification method.
         case method(DIDVerificationMethod)
 
-        /// Decodes a reference or inline verification method.
-        ///
-        /// - Parameter decoder: The decoder that contains the verification method entry.
-        ///
-        /// - Throws: A decoding or DID-relative URI validation error.
+        /// The inline verification method, if this entry contains one.
+        internal var method: DIDVerificationMethod? {
+            guard case .method(let method) = self else {
+                return nil
+            }
+            return method
+        }
+
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let value = try? container.decode(String.self) {
@@ -119,11 +111,6 @@ extension DIDDocument {
             }
         }
 
-        /// Encodes the verification method entry.
-        ///
-        /// - Parameter encoder: The encoder that receives the entry.
-        ///
-        /// - Throws: An encoding error from the supplied encoder.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {
@@ -132,14 +119,6 @@ extension DIDDocument {
                 case .method(let method):
                     try container.encode(method)
             }
-        }
-
-        /// The inline verification method, when this entry contains one.
-        internal var method: DIDVerificationMethod? {
-            guard case .method(let method) = self else {
-                return nil
-            }
-            return method
         }
     }
 }

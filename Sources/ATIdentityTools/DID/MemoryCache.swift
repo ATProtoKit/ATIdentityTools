@@ -47,7 +47,7 @@ public struct MemoryCache: DIDCache {
     /// Retrieves a cached DID document and calculates its current freshness.
     ///
     /// - Parameter did: The decentralized identifier (DID) cache key.
-    /// - Returns: Optional. The cached result, or `nil` when no entry exists.
+    /// - Returns: The cached result, or `nil` if no entry exists.
     public func entry(for did: String) async throws -> CacheResult? {
         guard let cacheValue = cache[did] else {
             return nil

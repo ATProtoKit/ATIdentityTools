@@ -68,7 +68,8 @@ extension DIDDocument {
 
     /// Validates the AT Protocol identity data in the DID document.
     ///
-    /// - Throws: `DIDDocumentValidatorError` when the handle, signing key, or PDS is missing or invalid.
+    /// - Throws: `DIDDocumentValidatorError` when the handle, signing key, or Personal Data Server (PDS) is
+    /// missing or invalid.
     public func validateATProtocolCompliance() throws {
         guard atProtocolHandle != nil else {
             throw DIDDocumentValidatorError.missingOrInvalidHandle
@@ -87,7 +88,8 @@ extension DIDDocument {
 
     /// Returns a validated AT Protocol Personal Data Server (PDS) URL.
     ///
-    /// - Parameter allowsInsecureLocalhost: Whether `http://localhost` is accepted. Defaults to `false`.
+    /// - Parameter allowsInsecureLocalhost: Determines whether  `http://localhost` is accepted.
+    /// Defaults to `false`.
     /// - Returns: The validated PDS URL.
     ///
     /// - Throws: `DIDDocumentValidatorError.missingPDS` or
@@ -105,11 +107,11 @@ extension DIDDocument {
         return url
     }
 
-    /// Resolves a relative DID identifier against the document identifier.
+    /// Resolves a relative decentralized identifier (DID) against the document's identifier.
     ///
     /// - Parameters:
-    ///   - documentID: The document identifier.
-    ///   - relativeURI: The absolute or relative identifier.
+    ///   - documentID: The DID Document's DID.
+    ///   - relativeURI: The absolute or relative DID to resolve against.
     /// - Returns: An absolute identifier string.
     private static func absoluteIdentifier(
         documentID: DID,
@@ -129,7 +131,8 @@ extension DIDDocument {
     ///   - documentID: The document identifier.
     ///   - fragment: The expected fragment without `#`.
     ///   - candidate: The identifier to inspect.
-    /// - Returns: `true` when the candidate is the relative or absolute form of the expected identifier.
+    /// - Returns: `true` if the candidate is the relative or absolute form of the expected identifier,
+    /// `false` if not.
     private static func matchesIdentifier(
         documentID: DID,
         fragment: String,
@@ -142,7 +145,8 @@ extension DIDDocument {
     /// Determines whether a URL is a clean AT Protocol handle alias.
     ///
     /// - Parameter url: The URL to inspect.
-    /// - Returns: `true` when the URL has the `at` scheme, a host, and no additional components.
+    /// - Returns: `true` if the URL has the `at` scheme, a host, and no additional components,
+    /// or `false` if not.
     private static func isValidATProtocolAlias(_ url: URL) -> Bool {
         return url.scheme == "at" &&
             url.host?.isEmpty == false &&
@@ -158,7 +162,8 @@ extension DIDDocument {
     /// - Parameters:
     ///   - url: The URL to inspect.
     ///   - allowsInsecureLocalhost: Whether `http://localhost` is accepted.
-    /// - Returns: `true` when the URL is a secure remote root URL or an allowed localhost root URL.
+    /// - Returns: `true` if the URL is a secure remote root URL or an allowed localhost root URL,
+    /// or `false` if not.
     private static func isValidPDSURL(
         _ url: URL,
         allowsInsecureLocalhost: Bool

@@ -19,7 +19,7 @@ extension DIDDocument {
         /// The endpoint value for the service.
         public let serviceEndpoint: DIDServiceEndpoint
 
-        /// Creates a DID service.
+        /// Creates an instance of `DIDService`.
         ///
         /// - Parameters:
         ///   - id: The absolute or document-relative service identifier.
@@ -31,7 +31,7 @@ extension DIDDocument {
             self.serviceEndpoint = serviceEndpoint
         }
 
-        /// Represents an absolute DID-related URI or a relative fragment.
+        /// Represents an absolute decentralized identifier (DID)-related URI or a relative fragment.
         public enum DIDRelativeURI: CustomStringConvertible, Codable, Equatable, Sendable {
 
             /// A fully qualified RFC 3986 URI containing a fragment.
@@ -66,7 +66,7 @@ extension DIDDocument {
                 self = .absolute(url)
             }
 
-            /// Decodes a DID-relative URI from a string.
+            /// Decodes a decentralized identifier (DID)-relative URI from a string.
             ///
             /// - Parameter decoder: The decoder that contains the string.
             ///
@@ -106,11 +106,6 @@ extension DIDDocument {
             /// Multiple service types.
             case multiple([String])
 
-            /// Decodes one string or an array of strings.
-            ///
-            /// - Parameter decoder: The decoder that contains the type value.
-            ///
-            /// - Throws: A decoding error when the value has another shape.
             public init(from decoder: Decoder) throws {
                 let container = try decoder.singleValueContainer()
                 if let single = try? container.decode(String.self) {
@@ -130,11 +125,6 @@ extension DIDDocument {
                 )
             }
 
-            /// Encodes one string or an array of strings.
-            ///
-            /// - Parameter encoder: The encoder that receives the service type.
-            ///
-            /// - Throws: An encoding error from the supplied encoder.
             public func encode(to encoder: Encoder) throws {
                 var container = encoder.singleValueContainer()
                 switch self {
@@ -148,7 +138,7 @@ extension DIDDocument {
             /// Determines whether this value contains a service type.
             ///
             /// - Parameter value: The service type to locate.
-            /// - Returns: `true` when the service type is present.
+            /// - Returns: `true` if the service type is present, or `false` if it is not.
             public func contains(_ value: String) -> Bool {
                 switch self {
                     case .single(let type):
@@ -160,7 +150,7 @@ extension DIDDocument {
         }
 
         /// Represents a service endpoint URI, map, or nonempty set.
-        public indirect enum DIDServiceEndpoint: Codable, Equatable, Sendable {
+        public enum DIDServiceEndpoint: Codable, Equatable, Sendable {
 
             /// A single RFC 3986 URI.
             case uri(URL)
@@ -169,13 +159,8 @@ extension DIDDocument {
             case map([String: URL])
 
             /// A nonempty collection of URI or map values.
-            case set([DIDServiceEndpoint])
+            indirect case set([DIDServiceEndpoint])
 
-            /// Decodes a service endpoint.
-            ///
-            /// - Parameter decoder: The decoder that contains the endpoint.
-            ///
-            /// - Throws: A decoding error when the endpoint is empty or malformed.
             public init(from decoder: Decoder) throws {
                 let container = try decoder.singleValueContainer()
                 if let string = try? container.decode(String.self),
@@ -211,11 +196,6 @@ extension DIDDocument {
                 )
             }
 
-            /// Encodes a service endpoint.
-            ///
-            /// - Parameter encoder: The encoder that receives the endpoint.
-            ///
-            /// - Throws: An encoding error from the supplied encoder.
             public func encode(to encoder: Encoder) throws {
                 var container = encoder.singleValueContainer()
                 switch self {

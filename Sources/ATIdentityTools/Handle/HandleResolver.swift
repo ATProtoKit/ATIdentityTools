@@ -16,9 +16,13 @@ import FoundationNetworking
 public actor HandleResolver: Sendable {
 
     /// The DNS subdomain used for handle-based discovery in the AT Protocol.
+    /// 
+    /// The value will always be `"_atproto"`.
     public static let subdomain = "_atproto"
 
     /// The prefix indicating a DID record within a DNS TXT entry.
+    /// 
+    /// The value will always be `"did="`.
     public static let prefix: String = "did="
 
     /// The amount of time (in seconds) allowed for the request to run before it times out.
@@ -30,7 +34,7 @@ public actor HandleResolver: Sendable {
     /// An array of IP addresses for the backup nameservers. Optional. Defaults to an empty array.
     public var backupNameserverIPs: [String]? = []
 
-    /// A function type that performs a DNS TXT lookup for the given name using a timeout and
+    /// A type alias that performs a DNS TXT lookup for the given name using a timeout and
     /// optional servers, returning the TXT record strings.
     ///
     /// - Parameters:
@@ -40,7 +44,7 @@ public actor HandleResolver: Sendable {
     /// - Returns: An array of TXT record strings returned by the DNS query.
     internal typealias DNSLookup = @Sendable (_ name: String, _ timeout: Int, _ servers: [String]?) async throws -> [String]
 
-    /// A function type that resolves a nameserver host name to IP addresses.
+    /// A type alias that resolves a nameserver host name to IP addresses.
     ///
     /// - Parameters:
     ///   - name: The nameserver host name or IP address.
@@ -63,8 +67,10 @@ public actor HandleResolver: Sendable {
         var options = CAresDNSResolver.Options.default
         options.timeoutMillis = Int32(timeout * 1_000)
         options.servers = servers
+
         let resolver = try AsyncDNSResolver(options: options)
         let txtResults = try await resolver.queryTXT(name: name)
+
         return txtResults.map(\.txt)
     }
 
@@ -76,6 +82,7 @@ public actor HandleResolver: Sendable {
 
         var options = CAresDNSResolver.Options.default
         options.timeoutMillis = Int32(timeout * 1_000)
+
         let resolver = try AsyncDNSResolver(options: options)
         var addresses: [String] = []
         var failures: [String] = []
@@ -258,7 +265,7 @@ public actor HandleResolver: Sendable {
     /// Resolves the DNS with a handle to get the DID Document.
     ///
     /// - Parameter handle: The handle to resolve.
-    /// - Returns: The DID Document, or `nil` (if it can't find a valid one).
+    /// - Returns: The DID Document, or `nil` if it can't find a valid one.
     ///
     /// - Throws: A handle validation, DNS lookup, or conflicting DNS record error.
     public func resolveDNS(for handle: String) async throws -> String? {
@@ -270,7 +277,7 @@ public actor HandleResolver: Sendable {
     /// Fetches the DID document from the given handle using HTTP.
     ///
     /// - Parameter handle: The handle to resolve.
-    /// - Returns: The DID Document, or `nil` (if the fetching fails).
+    /// - Returns: The DID Document, or `nil` if there is no valid document.
     ///
     /// - Throws: An error if the URL is poorly constructed, or if the resolution fails.
     public func resolveHTTP(for handle: String) async throws -> String? {
@@ -347,9 +354,6 @@ public actor HandleResolver: Sendable {
     ///   - handle: The handle whose records were queried. Defaults to `"unknown"`.
     /// - Returns: A valid TXT record, which contains a decentralized identifier (DID), or `nil`
     /// (if there is none).
-    ///
-    /// This is the Swift counterpart of the official TypeScript `parseDnsResult` helper. It is static
-    /// and nonisolated because parsing records requires neither asynchronous work nor actor state.
     public nonisolated static func parseDNSResult(
         records: [String],
         handle: String = "unknown"
@@ -416,7 +420,7 @@ public actor HandleResolver: Sendable {
     /// Determines whether a string is an IPv4 or IPv6 address.
     ///
     /// - Parameter value: The value to inspect.
-    /// - Returns: `true` when the value resembles an IP address.
+    /// - Returns: `true` if the value resembles an IP address, or `false` if not.
     private nonisolated static func isIPAddress(_ value: String) -> Bool {
         if value.contains(":") {
             return value.unicodeScalars.allSatisfy {
@@ -436,7 +440,8 @@ public actor HandleResolver: Sendable {
     /// Determines whether a string is a valid AT Protocol Decentralized Identifier (DID).
     ///
     /// - Parameter did: The Decentralized Identifier (DID) to validate.
-    /// - Returns: `true` when the Decentralized Identifier (DID) is a valid `did:plc` or supported `did:web` value.
+    /// - Returns: `true` if the Decentralized Identifier (DID) is a valid `did:plc` or supported
+    /// `did:web` value, or `false` if not.
     private nonisolated static func isValidATProtocolDID(_ did: String) -> Bool {
         return DID.isValidForATProtocol(did)
     }

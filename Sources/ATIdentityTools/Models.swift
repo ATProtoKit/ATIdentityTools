@@ -11,10 +11,10 @@ import DIDCore
 /// A list of options as a result of resolving a handle.
 public struct HandleResolverOptions: Sendable {
 
-    /// Optional. The number of seconds before the request times out.
+    /// The number of seconds before the request times out. Optional.
     public let timeout: Int?
 
-    /// Optional. An array of backup nameservers for the identity.
+    /// An array of backup nameservers for the identity. Optional.
     public let backupNameservers: [String]?
 
     /// Creates an instance of `HandleResolverOptions` with handle resolver options.
@@ -98,7 +98,7 @@ public struct VerifiedIdentity: Sendable, Equatable {
     /// The validated Personal Data Server (PDS) URL.
     public let pds: URL
 
-    /// Initializes a verified identity.
+    /// Initializes an instance of `VerifiedIdentity`.
     ///
     /// - Parameters:
     ///   - handle: The normalized handle.
@@ -200,18 +200,6 @@ public struct CacheResult: Sendable, Equatable {
 }
 
 /// A protocol used to manage caches for decentralized identifiers (DIDs).
-///
-/// This protocol corresponds to `DidCache` in the official TypeScript `identity` package while using
-/// Swift API naming and value semantics:
-///
-/// - ``store(_:for:)`` corresponds to `cacheDid(did, doc)`.
-/// - ``entry(for:)`` corresponds to `checkCache(did)`.
-/// - ``removeValue(for:)`` corresponds to `clearEntry(did)`.
-/// - ``removeAll()`` corresponds to `clear()`.
-///
-/// TypeScript's cache-level `refreshCache` operation accepts a network-fetching closure. In Swift,
-/// refresh orchestration belongs to ``DIDDocumentResolverProtocol/refreshCache(did:)`` so a cache
-/// implementation only stores and classifies values.
 public protocol DIDCache: Sendable {
 
     /// Stores a DID document.
@@ -221,9 +209,9 @@ public protocol DIDCache: Sendable {
     ///   - did: The decentralized identifier (DID) used as the cache key.
     mutating func store(_ didDocument: DIDDocument, for did: String) async throws
 
-    /// Retrieves the cached entry for a DID.
+    /// Retrieves the cached entry for a decentralized identifier (DID).
     ///
-    /// - Parameter did: The decentralized identifier (DID).
+    /// - Parameter did: The DID.
     /// - Returns: The cached entry, or `nil` when no entry exists.
     func entry(for did: String) async throws -> CacheResult?
 

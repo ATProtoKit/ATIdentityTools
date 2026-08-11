@@ -8,43 +8,39 @@
 import Foundation
 
 /// Represents a DID document and its verification relationships and service endpoints.
-///
-/// Related types remain nested under `DIDDocument` even though their implementations are split across
-/// focused source files. This keeps call sites such as `DIDDocument.DIDService` self-describing while
-/// making the implementation easier to navigate.
 public struct DIDDocument: Codable, Equatable, Sendable {
 
-    /// Optional. The JSON-LD processing context.
+    /// The JSON-LD processing context. Optional.
     public let context: Context?
 
     /// The decentralized identifier (DID) described by the document.
     public let id: DID
 
-    /// Optional. One or more controllers for the document.
+    /// One or more controllers for the document. Optional.
     public let controller: DIDController?
 
-    /// Optional. Alternative identifiers associated with the DID.
+    /// Alternative identifiers associated with the DID. Optional.
     public let alsoKnownAs: [URL]?
 
-    /// Optional. Service entries exposed by the DID subject.
+    /// Service entries exposed by the DID subject. Optional.
     public let service: [DIDService]?
 
-    /// Optional. Authentication relationships in the document.
+    /// Authentication relationships in the document. Optional.
     public let authentication: [DIDAuthentication]?
 
-    /// Optional. Verification methods or references in the document.
+    /// Verification methods or references in the document. Optional.
     public let verificationMethod: [DIDVerificationMethodOrReference]?
 
-    /// Creates a DID document.
+    /// Creates an instance of `DIDDocument`.
     ///
     /// - Parameters:
-    ///   - context: Optional. The JSON-LD processing context. Defaults to `nil`.
+    ///   - context: The JSON-LD processing context. Optional. Defaults to `nil`.
     ///   - id: The decentralized identifier (DID) described by the document.
-    ///   - controller: Optional. One or more controllers for the document. Defaults to `nil`.
-    ///   - alsoKnownAs: Optional. Alternative identifiers associated with the DID. Defaults to `nil`.
-    ///   - service: Optional. Service entries exposed by the DID subject. Defaults to `nil`.
-    ///   - authentication: Optional. Authentication relationships in the document. Defaults to `nil`.
-    ///   - verificationMethod: Optional. Verification methods or references. Defaults to `nil`.
+    ///   - controller: One or more controllers for the document. Optional. Defaults to `nil`.
+    ///   - alsoKnownAs: Alternative identifiers associated with the DID. Optional. Defaults to `nil`.
+    ///   - service: Service entries exposed by the DID subject. Optional. Defaults to `nil`.
+    ///   - authentication: Authentication relationships in the document. Optional. Defaults to `nil`.
+    ///   - verificationMethod: Verification methods or references. Optional. Defaults to `nil`.
     public init(
         context: Context? = nil,
         id: DID,
@@ -63,7 +59,6 @@ public struct DIDDocument: Codable, Equatable, Sendable {
         self.verificationMethod = verificationMethod
     }
 
-    /// Maps Swift property names to DID document JSON keys.
     private enum CodingKeys: String, CodingKey {
         case context = "@context"
         case id

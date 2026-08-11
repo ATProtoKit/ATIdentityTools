@@ -16,7 +16,8 @@ public protocol NetworkTransport: Sendable {
     /// Executes a URL request and returns an HTTP response with its raw body data.
     ///
     /// - Parameter urlRequest: The URL request to execute.
-    /// - Returns: A tuple containing the received `HTTPURLResponse` (`httpURLResponse`) and the raw response body `Data` (`responseBodyData`).
+    /// - Returns: A tuple containing the received `HTTPURLResponse` (`httpURLResponse`) and the raw
+    /// response body `Data` (`responseBodyData`).
     func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data)
 }
 
@@ -36,7 +37,8 @@ public struct URLSessionNetworkTransport: NetworkTransport {
     /// Executes a URL request and validates that the response is an HTTP response.
     ///
     /// - Parameter urlRequest: The URL request to execute.
-    /// - Returns: The HTTP response and its raw body data.
+    /// - Returns: A tuple containing the received `HTTPURLResponse` (`httpURLResponse`) and the raw
+    /// response body `Data` (`responseBodyData`).
     ///
     /// - Throws: A URL loading error or `URLError.badServerResponse` for a non-HTTP response.
     public func response(for urlRequest: URLRequest) async throws -> (httpURLResponse: HTTPURLResponse, responseBodyData: Data) {

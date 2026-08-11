@@ -26,7 +26,7 @@ public struct DIDWebIdentifier: DIDProtocol {
     /// The maximum length of the decentralized identifier (DID).
     public static let maxCount: Int = 2_048
 
-    /// Initializes a `DID` object by passing the raw string.
+    /// Creates an instance of `DIDWebIdentifier`.
     ///
     /// - Parameter didString: The raw decentralized identifier (DID) string.
     public init(_ didString: String) throws {
@@ -45,21 +45,11 @@ public struct DIDWebIdentifier: DIDProtocol {
         self.identifier = String(components[2])
     }
 
-    /// Decodes a `did:web` identifier from its string representation.
-    ///
-    /// - Parameter decoder: The decoder that contains the DID string.
-    ///
-    /// - Throws: A decoding or `did:web` validation error.
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         self = try DIDWebIdentifier(container.decode(String.self))
     }
 
-    /// Encodes the `did:web` identifier as its string representation.
-    ///
-    /// - Parameter encoder: The encoder that receives the DID string.
-    ///
-    /// - Throws: An encoding error from the supplied encoder.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(description)
@@ -191,8 +181,8 @@ public struct DIDWebIdentifier: DIDProtocol {
 
     /// Determines if the string is a `did:web` decentralized identifier (DID).
     ///
-    /// - Parameter did: The decentralized identifier (DID) to convert.
-    /// - Returns: `true` if it is a `did:web` DID, or `false` if it's not (or an incompatible DID).
+    /// - Parameter did: The DID to convert.
+    /// - Returns: `true` if it is a `did:web` DID, or `false` if not.
     public static func isDIDWeb(_ did: String) -> Bool {
         return Self.isValid(did)
     }

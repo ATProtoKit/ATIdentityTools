@@ -16,11 +16,6 @@ extension DIDDocument {
         /// An ordered list of JSON-LD context URLs.
         case array([String])
 
-        /// Decodes and validates a DID document context.
-        ///
-        /// - Parameter decoder: The decoder that contains the context value.
-        ///
-        /// - Throws: `DecodingError` when the required DID Core context is missing or misplaced.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let string = try? container.decode(String.self) {
@@ -44,11 +39,6 @@ extension DIDDocument {
             self = .array(values)
         }
 
-        /// Encodes the context as a string or ordered array.
-        ///
-        /// - Parameter encoder: The encoder that receives the context.
-        ///
-        /// - Throws: An encoding error from the supplied encoder.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {

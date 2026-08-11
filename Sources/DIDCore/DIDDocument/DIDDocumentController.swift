@@ -7,7 +7,7 @@ import Foundation
 
 extension DIDDocument {
 
-    /// Represents either one controller DID or multiple controller DIDs.
+    /// Represents either one controller decentralized identifier (DID) or multiple controller DIDs.
     public enum DIDController: CustomStringConvertible, Codable, Equatable, Sendable {
 
         /// A single controller.
@@ -16,7 +16,6 @@ extension DIDDocument {
         /// Multiple controllers.
         case multiple([DID])
 
-        /// A textual representation of the controller value.
         public var description: String {
             switch self {
                 case .single(let did):
@@ -26,30 +25,6 @@ extension DIDDocument {
             }
         }
 
-        /// Creates a controller from raw DID strings.
-        ///
-        /// - Parameter input: One or more raw DID strings.
-        /// - Returns: A single or multiple controller value.
-        ///
-        /// - Throws: `DIDValidatorError.invalidDID` for an empty collection, or a DID validation error.
-        public static func parse(_ input: [String]) throws -> DIDController {
-            switch input.count {
-                case 0:
-                    throw DIDValidatorError.invalidDID
-                case 1:
-                    return .single(try DID(input[0]))
-                default:
-                    return .multiple(try input.map { value in
-                        return try DID(value)
-                    })
-            }
-        }
-
-        /// Decodes a controller from one DID or an array of DIDs.
-        ///
-        /// - Parameter decoder: The decoder that contains the controller.
-        ///
-        /// - Throws: A decoding or DID validation error.
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let single = try? container.decode(String.self) {
@@ -69,11 +44,6 @@ extension DIDDocument {
             )
         }
 
-        /// Encodes one DID as a string or multiple DIDs as an array.
-        ///
-        /// - Parameter encoder: The encoder that receives the controller.
-        ///
-        /// - Throws: An encoding error from the supplied encoder.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
             switch self {
@@ -84,10 +54,30 @@ extension DIDDocument {
             }
         }
 
-        /// Determines whether this controller contains a DID.
+        /// Creates a controller from raw decentralized identifier (DID) strings.
+        ///
+        /// - Parameter input: One or more raw DID strings.
+        /// - Returns: A single or multiple controller value.
+        ///
+        /// - Throws: `DIDValidatorError.invalidDID` for an empty collection, or a DID validation error.
+        public static func parse(_ input: [String]) throws -> DIDController {
+            switch input.count {
+            case 0:
+                throw DIDValidatorError.invalidDID
+            case 1:
+                return .single(try DID(input[0]))
+            default:
+                return .multiple(
+                    try input.map { value in
+                        return try DID(value)
+                    })
+            }
+        }
+
+        /// Determines whether this controller contains a decentralized identifier (DID).
         ///
         /// - Parameter did: The DID to locate.
-        /// - Returns: `true` when the controller contains the DID.
+        /// - Returns: `true` if the controller contains the DID, or `false` if not.
         public func contains(_ did: DID) -> Bool {
             switch self {
                 case .single(let controller):

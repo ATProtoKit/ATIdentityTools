@@ -19,7 +19,8 @@ public struct DIDMethod: RawRepresentable, Codable, Sendable, Hashable, CustomSt
     /// The `did:web` method.
     public static let web = DIDMethod(uncheckedRawValue: "web")
 
-    /// A collection of DID methods supported for AT Protocol identity resolution.
+    /// A collection of decentralized identifier (DID) methods supported for AT Protocol
+    /// identity resolution.
     public static let atProtocolMethods: [DIDMethod] = [.plc, .web]
 
     /// A textual representation of the method name.
@@ -27,7 +28,7 @@ public struct DIDMethod: RawRepresentable, Codable, Sendable, Hashable, CustomSt
         return rawValue
     }
 
-    /// Creates a validated DID method name.
+    /// Creates a validated decentralized identifier (DID) method name.
     ///
     /// - Parameter rawValue: The lowercase ASCII method name.
     ///
@@ -45,11 +46,6 @@ public struct DIDMethod: RawRepresentable, Codable, Sendable, Hashable, CustomSt
         self.rawValue = rawValue
     }
 
-    /// Decodes a DID method from its raw string.
-    ///
-    /// - Parameter decoder: The decoder that contains the method name.
-    ///
-    /// - Throws: A decoding error when the value is not a valid method name.
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let value = try container.decode(String.self)
@@ -62,11 +58,6 @@ public struct DIDMethod: RawRepresentable, Codable, Sendable, Hashable, CustomSt
         self = method
     }
 
-    /// Encodes the DID method as its raw string.
-    ///
-    /// - Parameter encoder: The encoder that receives the method name.
-    ///
-    /// - Throws: An encoding error from the supplied encoder.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(rawValue)
